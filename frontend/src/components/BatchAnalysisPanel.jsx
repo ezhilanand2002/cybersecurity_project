@@ -9,7 +9,7 @@ export default function BatchAnalysisPanel({ apiBaseUrl, isLight }) {
   const [columns, setColumns] = useState(['text']);
   const [rawRows, setRawRows] = useState([]);
   const [textCol, setTextCol] = useState('text');
-  const [idCol, setIdCol] = useState('id');
+  const [idCol] = useState('id');
   const [langPref, setLangPref] = useState('Automatic Detection');
   const [modelMode, setModelMode] = useState('Hybrid ML Analysis');
   const [confThreshold, setConfThreshold] = useState(50);
@@ -21,11 +21,16 @@ export default function BatchAnalysisPanel({ apiBaseUrl, isLight }) {
   const [severityFilter, setSeverityFilter] = useState('ALL');
 
   const cardCls = isLight
-    ? 'bg-white border-slate-200 shadow-sm text-slate-900'
+    ? 'bg-white/95 border-slate-200 shadow-sm text-slate-900'
     : 'bg-[#081023]/90 border-slate-800/90 text-slate-100';
+  const subBoxCls = isLight
+    ? 'bg-slate-50/90 border-slate-200 text-slate-800'
+    : 'bg-[#030712]/55 border-slate-800/80 text-slate-100';
   const inputCls = isLight
-    ? 'w-full border rounded-lg px-2.5 py-1.5 text-xs bg-slate-50 border-slate-300 text-slate-900'
+    ? 'w-full border rounded-lg px-2.5 py-1.5 text-xs bg-white border-slate-300 text-slate-900'
     : 'w-full border rounded-lg px-2.5 py-1.5 text-xs bg-[#030712] border-slate-800 text-slate-100';
+  const accentText = isLight ? 'text-sky-700' : 'text-[#00E5FF]';
+  const labelText = isLight ? 'text-slate-600' : 'text-slate-400';
 
   useEffect(() => {
     fetch(`${apiBaseUrl}/api/v3/datasets/preview`)
@@ -139,21 +144,21 @@ export default function BatchAnalysisPanel({ apiBaseUrl, isLight }) {
       <div className={`rounded-2xl p-5 border ${cardCls}`}>
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div className="flex items-center gap-2">
-            <FileSpreadsheet className="w-4 h-4 text-[#00E5FF]" />
-            <h2 className="font-orbitron text-sm font-bold uppercase tracking-wider text-[#00E5FF]">Batch Message Analysis</h2>
+            <FileSpreadsheet className={`w-4 h-4 ${accentText}`} />
+            <h2 className={`font-orbitron text-sm font-bold uppercase tracking-wider ${accentText}`}>Batch Message Analysis</h2>
           </div>
-          <span className="text-[11px] font-mono text-slate-400">CSV / TXT / JSON upload or built-in splits (up to 200 rows/run)</span>
+          <span className={`text-[11px] font-mono ${labelText}`}>CSV / TXT / JSON upload or built-in splits (up to 200 rows/run)</span>
         </div>
 
-        {errorMsg && <div className="mb-3 p-2.5 rounded-lg bg-red-500/15 border border-red-500/40 text-red-300 text-xs font-mono">{errorMsg}</div>}
+        {errorMsg && <div className={`mb-3 p-2.5 rounded-lg border text-xs font-mono ${isLight ? 'bg-red-50 border-red-300 text-red-700' : 'bg-red-500/15 border-red-500/40 text-red-300'}`}>{errorMsg}</div>}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-4">
-          <div className="p-3 rounded-xl border border-slate-800/80 bg-[#030712]/40 space-y-2">
-            <label className="text-[11px] font-mono font-semibold text-cyan-300 flex items-center gap-1.5">
+          <div className={`p-3 rounded-xl border space-y-2 ${subBoxCls}`}>
+            <label className={`text-[11px] font-mono font-semibold flex items-center gap-1.5 ${accentText}`}>
               <Upload className="w-3.5 h-3.5" /> 1. Upload CSV / TXT / JSON (&le; 2 MB)
             </label>
-            <input type="file" accept=".csv,.txt,.json" onChange={handleFileUpload} className="text-xs font-mono text-slate-300 w-full" />
-            <label className="text-[11px] font-mono font-semibold text-purple-300 flex items-center gap-1.5 pt-2">
+            <input type="file" accept=".csv,.txt,.json" onChange={handleFileUpload} className={`text-xs font-mono w-full ${labelText}`} />
+            <label className={`text-[11px] font-mono font-semibold flex items-center gap-1.5 pt-2 ${isLight ? 'text-indigo-700' : 'text-purple-300'}`}>
               <Database className="w-3.5 h-3.5" /> Or Select Existing Split Sample
             </label>
             <select value={selectedDatasetId} onChange={(e) => handleSelectBuiltin(e.target.value)} className={inputCls}>
@@ -164,29 +169,29 @@ export default function BatchAnalysisPanel({ apiBaseUrl, isLight }) {
             </select>
           </div>
 
-          <div className="p-3 rounded-xl border border-slate-800/80 bg-[#030712]/40 space-y-2">
-            <div className="text-[11px] font-mono font-semibold text-purple-300">2. Column Mapping &amp; Model Options</div>
+          <div className={`p-3 rounded-xl border space-y-2 ${subBoxCls}`}>
+            <div className={`text-[11px] font-mono font-semibold ${isLight ? 'text-indigo-700' : 'text-purple-300'}`}>2. Column Mapping &amp; Model Options</div>
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <span className="text-[10px] font-mono text-slate-400">Text Column</span>
+                <span className={`text-[10px] font-mono ${labelText}`}>Text Column</span>
                 <select value={textCol} onChange={(e) => setTextCol(e.target.value)} className={inputCls}>
                   {columns.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>
               <div>
-                <span className="text-[10px] font-mono text-slate-400">Language Hint</span>
+                <span className={`text-[10px] font-mono ${labelText}`}>Language Hint</span>
                 <select value={langPref} onChange={(e) => setLangPref(e.target.value)} className={inputCls}>
                   <option>Automatic Detection</option><option>English</option><option>Tanglish</option><option>Tamil</option>
                 </select>
               </div>
               <div>
-                <span className="text-[10px] font-mono text-slate-400">Model Selection</span>
+                <span className={`text-[10px] font-mono ${labelText}`}>Model Selection</span>
                 <select value={modelMode} onChange={(e) => setModelMode(e.target.value)} className={inputCls}>
                   <option>Hybrid ML Analysis</option><option>Standard NLP Analysis</option><option>Full Threat Intelligence Analysis</option>
                 </select>
               </div>
               <div>
-                <span className="text-[10px] font-mono text-slate-400">Severity Focus</span>
+                <span className={`text-[10px] font-mono ${labelText}`}>Severity Focus</span>
                 <select value={sevFilterConfig} onChange={(e) => setSevFilterConfig(e.target.value)} className={inputCls}>
                   <option>All Tiers</option><option>High Priority Only</option>
                 </select>
@@ -194,20 +199,19 @@ export default function BatchAnalysisPanel({ apiBaseUrl, isLight }) {
             </div>
             <div className="flex items-center justify-between text-[11px] font-mono">
               <span>Threshold: {confThreshold}%</span>
-              <input type="range" min={0} max={100} value={confThreshold} onChange={(e) => setConfThreshold(Number(e.target.value))} className="w-32 accent-cyan-400" />
+              <input type="range" min={0} max={100} value={confThreshold} onChange={(e) => setConfThreshold(Number(e.target.value))} className="w-32 accent-sky-600" />
             </div>
           </div>
 
-          {/* Pre-Processing Quality Preview */}
-          <div className="p-3 rounded-xl border border-slate-800/80 bg-[#030712]/40 space-y-1.5 text-xs font-mono">
-            <div className="text-[11px] font-semibold text-amber-300">3. Pre-Processing Inspection</div>
-            <div>File: <span className="text-cyan-300">{fileMeta?.fileName || 'None selected'}</span> ({fileMeta?.fileSizeKb || 0} KB)</div>
-            <div>Total Records Loaded: <span className="text-white font-bold">{qualityReport.totalRecords}</span></div>
+          <div className={`p-3 rounded-xl border space-y-1.5 text-xs font-mono ${subBoxCls}`}>
+            <div className={`text-[11px] font-semibold ${isLight ? 'text-amber-700' : 'text-amber-300'}`}>3. Pre-Processing Inspection</div>
+            <div>File: <span className={`${accentText} font-semibold`}>{fileMeta?.fileName || 'None selected'}</span> ({fileMeta?.fileSizeKb || 0} KB)</div>
+            <div>Total Records Loaded: <b>{qualityReport.totalRecords}</b></div>
             <div className="truncate">Detected Columns: {columns.join(', ')}</div>
             <div className="grid grid-cols-3 gap-1 pt-1 text-[10px]">
-              <div className="p-1.5 rounded bg-slate-900 border border-slate-800">Missing: {qualityReport.missingValues}</div>
-              <div className="p-1.5 rounded bg-slate-900 border border-slate-800">Dupes: {qualityReport.duplicateRecords}</div>
-              <div className="p-1.5 rounded bg-slate-900 border border-slate-800">Invalid: {qualityReport.invalidEntries}</div>
+              <div className={`p-1.5 rounded border ${cardCls}`}>Missing: {qualityReport.missingValues}</div>
+              <div className={`p-1.5 rounded border ${cardCls}`}>Dupes: {qualityReport.duplicateRecords}</div>
+              <div className={`p-1.5 rounded border ${cardCls}`}>Invalid: {qualityReport.invalidEntries}</div>
             </div>
           </div>
         </div>
@@ -215,50 +219,48 @@ export default function BatchAnalysisPanel({ apiBaseUrl, isLight }) {
         <button
           onClick={runBatch}
           disabled={loading || rawRows.length === 0}
-          className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 text-slate-950 font-orbitron text-xs font-extrabold disabled:opacity-40 flex items-center gap-2"
+          className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-purple-600 text-white font-orbitron text-xs font-extrabold disabled:opacity-40 flex items-center gap-2 shadow-md"
         >
           <Play className="w-4 h-4" /> {loading ? 'Running Batch Classification...' : 'Execute Batch Analysis'}
         </button>
       </div>
 
-      {/* Post-Processing Results */}
       {batchOutput && (
         <div className={`rounded-2xl p-5 border ${cardCls} space-y-4`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="font-orbitron text-xs font-bold uppercase text-[#00E5FF]">Batch Post-Processing Summary</h3>
-            <button onClick={exportCsv} className="px-3 py-1.5 rounded-lg border border-emerald-500/40 text-emerald-400 text-xs font-mono flex items-center gap-1.5">
+            <h3 className={`font-orbitron text-xs font-bold uppercase ${accentText}`}>Batch Post-Processing Summary</h3>
+            <button onClick={exportCsv} className={`px-3 py-1.5 rounded-lg border text-xs font-mono flex items-center gap-1.5 ${isLight ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-emerald-500/40 text-emerald-400'}`}>
               <Download className="w-3.5 h-3.5" /> Export Filtered CSV
             </button>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-xs font-mono">
-            <div className="p-2.5 rounded-lg border border-slate-800 bg-[#030712]/50">Processed: <b>{batchOutput.summary.totalProcessed}</b></div>
-            <div className="p-2.5 rounded-lg border border-slate-800 bg-[#030712]/50 text-emerald-400">OK: <b>{batchOutput.summary.successful}</b></div>
-            <div className="p-2.5 rounded-lg border border-slate-800 bg-[#030712]/50 text-red-400">Failed: <b>{batchOutput.summary.failed}</b></div>
-            <div className="p-2.5 rounded-lg border border-slate-800 bg-[#030712]/50 text-emerald-300">Safe: <b>{batchOutput.summary.safeCount}</b></div>
-            <div className="p-2.5 rounded-lg border border-slate-800 bg-[#030712]/50 text-yellow-300">Low: <b>{batchOutput.summary.lowCount}</b></div>
-            <div className="p-2.5 rounded-lg border border-slate-800 bg-[#030712]/50 text-amber-400">Med: <b>{batchOutput.summary.mediumCount}</b></div>
-            <div className="p-2.5 rounded-lg border border-slate-800 bg-[#030712]/50 text-red-400">High: <b>{batchOutput.summary.highCount}</b></div>
-            <div className="p-2.5 rounded-lg border border-slate-800 bg-[#030712]/50">Avg Conf: <b>{(batchOutput.summary.averageConfidence * 100).toFixed(1)}%</b> ({batchOutput.summary.processingDurationMs} ms)</div>
+            <div className={`p-2.5 rounded-lg border ${subBoxCls}`}>Processed: <b>{batchOutput.summary.totalProcessed}</b></div>
+            <div className={`p-2.5 rounded-lg border ${subBoxCls} ${isLight ? 'text-emerald-700' : 'text-emerald-400'}`}>OK: <b>{batchOutput.summary.successful}</b></div>
+            <div className={`p-2.5 rounded-lg border ${subBoxCls} ${isLight ? 'text-red-700' : 'text-red-400'}`}>Failed: <b>{batchOutput.summary.failed}</b></div>
+            <div className={`p-2.5 rounded-lg border ${subBoxCls} ${isLight ? 'text-emerald-700' : 'text-emerald-300'}`}>Safe: <b>{batchOutput.summary.safeCount}</b></div>
+            <div className={`p-2.5 rounded-lg border ${subBoxCls} ${isLight ? 'text-yellow-700' : 'text-yellow-300'}`}>Low: <b>{batchOutput.summary.lowCount}</b></div>
+            <div className={`p-2.5 rounded-lg border ${subBoxCls} ${isLight ? 'text-amber-700' : 'text-amber-400'}`}>Med: <b>{batchOutput.summary.mediumCount}</b></div>
+            <div className={`p-2.5 rounded-lg border ${subBoxCls} ${isLight ? 'text-red-700' : 'text-red-400'}`}>High: <b>{batchOutput.summary.highCount}</b></div>
+            <div className={`p-2.5 rounded-lg border ${subBoxCls}`}>Avg Conf: <b>{(batchOutput.summary.averageConfidence * 100).toFixed(1)}%</b> ({batchOutput.summary.processingDurationMs} ms)</div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex items-center gap-1.5 flex-1 min-w-[200px]">
-              <Search className="w-4 h-4 text-slate-400" />
-              <input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search batch predictions..."
-                className={inputCls}
-              />
+              <Search className={`w-4 h-4 ${labelText}`} />
+              <input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search batch predictions..." className={inputCls} />
             </div>
             <div className="flex items-center gap-1.5 text-xs font-mono">
-              <Filter className="w-3.5 h-3.5 text-slate-400" />
+              <Filter className={`w-3.5 h-3.5 ${labelText}`} />
               {['ALL', 'NONE', 'LOW', 'MEDIUM', 'HIGH'].map((s) => (
                 <button
                   key={s}
                   onClick={() => setSeverityFilter(s)}
-                  className={`px-2 py-1 rounded border ${severityFilter === s ? 'border-cyan-400 text-[#00E5FF] bg-cyan-500/10' : 'border-slate-700 text-slate-400'}`}
+                  className={`px-2 py-1 rounded border ${
+                    severityFilter === s
+                      ? isLight ? 'border-sky-500 text-sky-700 bg-sky-50 font-semibold' : 'border-cyan-400 text-[#00E5FF] bg-cyan-500/10'
+                      : isLight ? 'border-slate-300 text-slate-600 bg-white' : 'border-slate-700 text-slate-400'
+                  }`}
                 >
                   {s}
                 </button>
@@ -269,7 +271,7 @@ export default function BatchAnalysisPanel({ apiBaseUrl, isLight }) {
           <div className="overflow-x-auto max-h-96">
             <table className="w-full text-xs font-mono text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-800 text-slate-400">
+                <tr className={`border-b ${isLight ? 'border-slate-200 text-slate-600' : 'border-slate-800 text-slate-400'}`}>
                   <th className="py-2 pr-2">ID</th>
                   <th className="py-2 pr-2">Language</th>
                   <th className="py-2 pr-2">Severity</th>
@@ -281,14 +283,14 @@ export default function BatchAnalysisPanel({ apiBaseUrl, isLight }) {
               </thead>
               <tbody>
                 {filteredResults.map((r, i) => (
-                  <tr key={i} className="border-b border-slate-800/60 hover:bg-slate-900/50">
+                  <tr key={i} className={`border-b ${isLight ? 'border-slate-200 hover:bg-slate-50' : 'border-slate-800/60 hover:bg-slate-900/50'}`}>
                     <td className="py-2 pr-2">{r.rowId}</td>
-                    <td className="py-2 pr-2 text-cyan-300">{r.language}</td>
+                    <td className={`py-2 pr-2 ${accentText}`}>{r.language}</td>
                     <td className="py-2 pr-2">{r.severity}</td>
                     <td className="py-2 pr-2">{r.riskScore}</td>
                     <td className="py-2 pr-2">{(r.confidence * 100).toFixed(1)}%</td>
                     <td className="py-2 pr-2">{r.urlRisk}</td>
-                    <td className="py-2 pr-2 text-slate-300">{r.textPreview}</td>
+                    <td className="py-2 pr-2">{r.textPreview}</td>
                   </tr>
                 ))}
               </tbody>

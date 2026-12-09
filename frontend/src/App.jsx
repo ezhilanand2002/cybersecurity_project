@@ -172,23 +172,37 @@ export default function App() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 text-xs font-mono">
-            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-800 bg-[#030712]/60 text-emerald-400">
+            <div
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${
+                isLight
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  : 'border-slate-800 bg-[#030712]/60 text-emerald-400'
+              }`}
+            >
               <Database className="w-3.5 h-3.5" />
               <span>{dbStatus}</span>
             </div>
             <button
               onClick={fetchAll}
               disabled={loadingDash}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-cyan-500/40 bg-cyan-500/10 text-[#00E5FF] hover:bg-cyan-500/20"
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${
+                isLight
+                  ? 'border-sky-300 bg-sky-50 text-sky-700 hover:bg-sky-100'
+                  : 'border-cyan-500/40 bg-cyan-500/10 text-[#00E5FF] hover:bg-cyan-500/20'
+              }`}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loadingDash ? 'animate-spin' : ''}`} /> Refresh
             </button>
             <button
               onClick={() => setTheme(isLight ? 'dark' : 'light')}
-              className="p-1.5 rounded-lg border border-slate-700 text-slate-300 hover:border-cyan-400"
+              className={`p-1.5 rounded-lg border ${
+                isLight
+                  ? 'border-slate-300 bg-white text-slate-700 hover:border-sky-500'
+                  : 'border-slate-700 text-slate-300 hover:border-cyan-400'
+              }`}
               title="Toggle theme"
             >
-              {isLight ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4 text-amber-400" />}
+              {isLight ? <Moon className="w-4 h-4 text-indigo-600" /> : <Sun className="w-4 h-4 text-amber-400" />}
             </button>
           </div>
         </header>
