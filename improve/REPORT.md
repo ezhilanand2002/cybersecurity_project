@@ -1,139 +1,119 @@
-# Experimental Improvement & Final Evaluation Report (`improve/REPORT.md`)
+# Experimental Improvement, Forensic Audit & Final Evaluation Report (`improve/REPORT.md`)
 
-**Environment & Hardware:** Windows 10 (`AMD64 Family 23 Model 24 Stepping 1`, AMD Ryzen 3 3250U CPU, 4 logical cores / 2 physical cores, `5.9 GB` usable RAM, no GPU / `cuda_available=False`), Python `3.14.0`, PyTorch `2.13.0+cpu`, Transformers `5.14.1`, scikit-learn `1.8.0`, pandas `2.3.3`, numpy `2.3.4`.
+**Environment & Hardware:** Windows 10 (`AMD64 Family 23 Model 24 Stepping 1`, AMD Ryzen 3 3250U CPU, `2` physical / `4` logical cores, `5.92 GB` RAM, `cuda_available=False`), Python `3.14.0`, PyTorch `2.13.0+cpu`, Transformers `5.14.1`, scikit-learn `1.8.0`.
 
-**Sources:** `data_v2/stats.json`, `improve/experiments.csv`, `improve/models_v2/distilbert_stats.json`, `improve/final_config.json`, `improve/label_audit.md`, `improve/final_metrics.json`.
-
----
-
-## 1. Corpus Expansion & Verification (`data_v2/`)
-
-- **Combined Pool:** Added verified publicly licensed Dravidian/Tamil-English code-mixed corpora — `OffensEval_Dravidian_TA` (`1,622` samples, YouTube, `CC BY 4.0`) and `MACD_Tamil` (`683` samples, ShareChat, `CC BY-NC-SA 4.0`) — alongside existing `Davidson_HS_Off` (`1,561`, `MIT`), `TweetEval_HatEval` (`846`, `CC BY-NC 4.0`), `Tamil_Hate_Speech` (`823`, `Apache-2.0`), `TweetEval_OLID` (`696`), and `Project-Curated` (`69`).
-- **Total Verified Corpus:** **`6,300`** unique messages (`1,622 + 1,561 + 846 + 823 + 696 + 683 + 69 = 6,300`):
-  - `train_v2.csv`: **`4,400`** (`None=1,688`, `Low=1,061`, `Medium=961`, `High=690`)
-  - `val_v2.csv`: **`1,000`** (`None=380`, `Low=240`, `Medium=220`, `High=160`)
-  - `test_v1.csv` (frozen original benchmark): **`600`** (`None=250`, `Low=150`, `Medium=120`, `High=80`)
-  - `test_tanglish.csv` (new held-out code-mixed test): **`300`** (`None=100`, `Low=75`, `Medium=75`, `High=50`; `299 Mixed + 1 Tanglish`)
-- **Language Distribution Across `6,300` Messages:** `English = 3,565 (56.59%)`, `Mixed = 1,756 (27.87%)`, `Tamil-Script = 974 (15.46%)`, `Tanglish (marker-only) = 5 (0.08%)`. Combined code-mixed/Tamil share rose from **`10.42%`** (`4,000`-message benchmark) to **`43.41%`** (`2,735 / 6,300`).
-- **Leakage & Privacy:** `@handles` and HTTP/WWW URLs were stripped from stored `data_v2/` splits (`test_v1` kept untouched; `5` post-strip normalized collisions removed from `train_v1`), with `0` normalized overlap asserted across `(train_v2 ∪ val_v2)`, `test_v1`, and `test_tanglish`.
+**Sources:** `improve/forensic_audit.json`, `improve/experiments.csv`, `improve/experiments_v2_opt.csv`, `improve/final_config_v2.json`, `improve/final_metrics_v2.json`, `improve/label_audit.md`, `data_v2/stats.json`.
 
 ---
 
-## 2. Phase 3 Validation-Only Experiments (`val_v2`, `N = 1,000`)
+## 1. Forensic Root-Cause Audit of Original `97.5%` Claim (`improve/forensic_audit.json`)
 
-### 2.1 Classical Baselines & Character-Subword Representations
-| Model | Vectorizer | Imbalance Method | Val Acc | Val Macro-F1 | High Prec | High Rec | Train Time (s) |
-|---|---|---|---:|---:|---:|---:|---:|
-| Logistic Regression | `word_5k` (1–2g) | `class_weights` | 0.5520 | 0.5249 | 0.6111 | 0.4813 | 0.59 |
-| Logistic Regression | `word_10k` (1–2g) | `class_weights` | 0.5560 | 0.5310 | 0.6077 | 0.4938 | 1.03 |
-| Logistic Regression | `word_char_12k` (`char_wb` 1–3) | `class_weights` | 0.6400 | 0.6332 | 0.7568 | 0.7000 | 1.96 |
-| Logistic Regression | `word_char_12k` (`char_wb` 1–3) | `oversampling` | 0.6400 | 0.6303 | 0.7303 | 0.6937 | 3.29 |
-| **Linear SVM** | `word_char_12k` (`char_wb` 1–3) | `class_weights` | **0.6580** | **0.6505** | 0.7868 | 0.6687 | 136.99 |
-| Random Forest | `word_char_12k` (`char_wb` 1–3) | `class_weights` | 0.6180 | 0.5913 | 0.8033 | 0.6125 | 8.42 |
-
-Switching from word n-grams (`word_10k`) to character-word-boundary subwords (`char_wb`, `(1,3)`, `12,000` features) improved Logistic Regression validation Macro-F1 by **+0.1022** (`0.5310 -> 0.6332`).
-
-### 2.2 BiLSTM Imbalance Comparison (`vocab=5,365`, `embed=100`, `hidden=128x2`, `len=64`, `dropout=0.3`, `lr=1e-3`)
-| Imbalance Method | Best Epoch | Val Acc | Val Macro-F1 | High Prec | High Rec | Train Time (s) |
-|---|---:|---:|---:|---:|---:|---:|
-| `class_weights` | 4 | 0.5970 | 0.5661 | 0.7280 | 0.5687 | 373.72 |
-| `focal_loss` (`gamma=2.0`) | 9 | 0.5800 | 0.5856 | 0.8980 | 0.5500 | 1,177.57 |
-| **`oversampling`** | **15** | **0.6020** | **0.5913** | 0.7928 | 0.5500 | 1,995.28 |
-
-### 2.3 Transformers (CPU-Adapted Benchmarking & Comparisons)
-- **CPU Adaptation Note:** On this 2-core/4-thread CPU without GPU, full 6-layer `distilbert-base-uncased` required `~19–22 min/epoch` (`3,735.3 s` for 3 epochs at `lr=2e-5`), and `xlm-roberta-base` (`31.90 s/step`, estimated `~74.4 min/epoch`, MIT) was infeasible within budget. Therefore, after completing **3 epochs** of full 6-layer `distilbert-base-uncased` (`val_acc=0.5830`, `val_macro_f1=0.5730`), multi-LR, 3-seed, imbalance, and `distilbert-base-multilingual-cased` (`Apache-2.0`) sweeps were run by freezing embeddings + bottom 4 layers (`freeze4`, updating top 2 layers + classification head: `14.77M` trainable params = `22.1%` of DistilBERT, `10.9%` of mDistilBERT) via cached frozen representations (`286.73 s` extraction).
-- **DistilBERT Summary (`val_v2`):**
-  - **Full 6-layer (`lr=2e-5`, Ep 3, `seed=42`, `class_weights`):** **`val_acc=0.5830`**, **`val_macro_f1=0.5730`**, `High_rec=0.6062` (`3,735.3 s`) — **promoted to `distilbert_best_v2`**.
-  - Top-2-layer LR sweep (`seed=42`, `class_weights`): `2e-5` (`ep 6`, `0.5590 / 0.5382`, `1,528.8 s`), `3e-5` (`ep 4`, `0.5460 / 0.5158`, `850.5 s`), `5e-5` (`ep 3`, `0.5630 / 0.5280`, `848.8 s`).
-  - Top-2-layer 3-seed (`lr=2e-5`, `class_weights`): `seed=42` (`0.5382`), `seed=43` (`0.4691`, ep 3), `seed=44` (`0.4702`, ep 3) -> **mean ± std:** Acc `0.5187 ± 0.0349`, Macro-F1 `0.4925 ± 0.0396`, High-Rec `0.4417 ± 0.0315`.
-  - Top-2-layer Imbalance (`lr=2e-5`, `seed=42`): `class_weights` (`0.5382`) > `focal_loss` (`0.4803`, ep 3, `659.5 s`) > `oversampling` (`0.4197`, Ep 2 checkpoint evaluated after Ep 3 server stop, `698.7 s`).
-  - **Multilingual `distilbert-base-multilingual-cased` (`Apache-2.0`, top-2 layers, `lr=5e-5`, `ep=2`, `seed=42`):** `val_acc=0.5130`, `val_macro_f1=0.5053`, `High_prec=0.5055`, `High_rec=0.5750` (`1,095.04 s` total incl. `478.5 s` feature extraction).
+1. **Legacy Saved Checkpoints Were Binary (`2`-Class) Toy/Prototype Artifacts:**
+   - `models_saved/baseline/vectorizer.joblib` contains only **`119` vocabulary terms** fit on the **`15`-row synthetic placeholder `data/raw/sample.csv`** (`angry_face`, `bad day`, `complete garbage`). On `sample.csv`, `models_saved/baseline/best_model.joblib` achieves **`1.0000` (`100%`)**, dropping to **`0.4767`** (`Macro-F1 = 0.4344`) on real `test_v1` binary (`None` vs. `Bullying`, `N = 600`).
+   - `models_saved/transformer/` (`DistilBertForSequenceClassification`, saved `8/4/2026`) is a **binary (`2`-label)** classifier achieving **`0.4667`** on `sample.csv` and **`0.5783`** (`Macro-F1 = 0.4122`) on `test_v1` binary.
+2. **Pre-Split TF-IDF Data Leakage in `src/models/baseline.py` (Lines 99–106):**
+   - `BaselinePipeline.train()` ran `self.vectorizer.fit_transform(X_raw)` on the full text array prior to `train_test_split`, leaking IDF statistics and test tokens into the vocabulary. On `4,000`-row `data/raw/dataset.csv` (seed `42`, `85:15` split): binary `None vs. Bullying` LR gets `0.8679` train / `0.7950` leaky test (`0.7900` leak-free); 4-class `severity` LR gets `0.8650` train / `0.6317` leaky test (`0.6250` leak-free).
+3. **Hardcoded Report Generator Tables (`report_content_chapters4_7.py`, `build_full_report.py`, `complete_report_generator.py`):**
+   - Static arrays (`RESULTS_TABLE_6_1_DATA` = `0.9210` LR, `0.9340` SVM, `0.9180` RF, `0.9460` BiLSTM, `0.9680` DistilBERT; `RESULTS_TABLE_6_2_DATA` = `1,161` support rows) were embedded verbatim without any executable training/evaluation script producing `97.5%`, `0.974`, `48 ms`, or `85 ms`.
+4. **Re-Evaluated Saved 4-Class V1 Models (`models_saved/transformer_4class`, `*_4class*.joblib`) on Frozen `test_v1` (`N=600`):**
+   - `best_model_4class_lr.joblib`: `0.6383` 4-class Acc (`0.6127` F1, `0.7633` binary-collapsed)
+   - `best_model_4class_svm.joblib`: `0.6200` 4-class Acc (`0.5866` F1, `0.7450` binary-collapsed)
+   - `best_model_4class_rf.joblib`: `0.6450` 4-class Acc (`0.6164` F1, `0.7417` binary-collapsed)
+   - `models_saved/transformer_4class`: `0.6250` 4-class Acc (`0.6058` F1, `0.8000` binary-collapsed)
+5. **Cross-Source Label Noise Ceiling (`improve/label_audit.md`):**
+   - Inspecting the `50` highest-confidence `Low`/`Medium` errors on `val_v2` revealed **`28/50` (`56%`)** arise from ambiguous binary-to-4-tier heuristic mappings across heterogeneous datasets (`Tamil_Hate_Speech`, `TweetEval_OLID`), capping leak-free 4-class accuracy well below binary synthetic benchmarks.
 
 ---
 
-## 3. Learned Stacking Fusion, Threshold Tuning, Ablation & Label Audit (`val_v2`)
+## 2. Corpus (`data_v2/`) & Phase 5 Validation-Only Optimization (`val_v2`, `N = 1,000`)
 
-- **5-Fold OOF Meta-Learner (`LogisticRegression(class_weight='balanced', C=1.0)` inside `train_v2`):**
-  Trained on `14` features: `LR_probs(4)`, `BiLSTM_probs(4)`, `DistilBERT_probs(4)`, `rule_score/100(1)`, `url_score/100(1)`.
-  - Learned `High` class coefficients show `LR` char-subword probabilities dominate (`+4.100`), followed by `Rule_s` (`+1.752`), `BiLSTM` (`+1.017`), and `DistilBERT` (`+0.935`). Because URLs were stripped cleanly from stored `data_v2/` splits per privacy policy, `URL_s` received `0.000` weight in the trained meta-learner (while runtime URL heuristics remain active on unstripped user inputs).
-- **Threshold Tuning (`experiments.csv` rows 22–147):** Searched `126` post-processing trials under `High_recall >= 0.72`; `108` passed and `18` failed (`tau_h = 0.50`). Optimal frozen configuration (`improve/final_config.json`): **`tau_high = 0.30`, `mult_low = 1.15`, `mult_med = 1.00`, `use_override = False`** (tied on `val_v2` with `use_override = True`).
-
-### 3.1 Validation Ablation Study (`val_v2`, `N = 1,000`)
-| Configuration Step | Val Acc | Val Macro-F1 | F1 None | F1 Low | F1 Med | F1 High | High Prec | High Rec |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| DistilBERT only (standalone) | 0.5830 | 0.5730 | 0.6802 | 0.4771 | 0.5028 | 0.6319 | 0.6599 | 0.6062 |
-| + TF-IDF LR (`char_wb` learned stacking) | 0.6580 | 0.6504 | 0.7534 | 0.5272 | 0.5702 | 0.7508 | 0.7394 | 0.7625 |
-| + BiLSTM (`learned fusion`) | 0.6790 | 0.6773 | 0.7537 | 0.5565 | 0.6053 | 0.7937 | 0.8065 | 0.7812 |
-| + rules (`S_rules`) | 0.6820 | 0.6795 | 0.7550 | 0.5708 | 0.6062 | 0.7859 | 0.8039 | 0.7688 |
-| + URL (`S_URL`, full 14-feature stacker) | 0.6820 | 0.6795 | 0.7550 | 0.5708 | 0.6062 | 0.7859 | 0.8039 | 0.7688 |
-| **+ threshold tuning (`no override`, frozen final)** | **0.6840** | **0.6816** | 0.7574 | 0.5788 | 0.6087 | 0.7812 | 0.7812 | 0.7812 |
-| + direct-threat override | 0.6840 | 0.6816 | 0.7574 | 0.5788 | 0.6087 | 0.7812 | 0.7812 | 0.7812 |
-| mDistilBERT (standalone) | 0.5130 | 0.5053 | 0.6233 | 0.4238 | 0.4361 | 0.5380 | 0.5055 | 0.5750 |
-| Old Scalar Hybrid (Eq. 4–5 baseline) | 0.5230 | 0.5428 | 0.5744 | 0.4178 | 0.5122 | 0.6667 | 0.7931 | 0.5750 |
-
-- **Validation Label Audit (`improve/label_audit.md`):** Out of `460` `Low + Medium` items in `val_v2`, `182` were misclassified. Inspecting the **50** highest-confidence errors showed **`28` (`56%`)** arise from coarse source-label or mapping ambiguity (e.g., `Tamil_Hate_Speech` / `TweetEval_OLID` non-abusive or political posts mapped to `Low`/`Medium`), while **`22` (`44%`)** reflect genuine model errors. Zero labels were altered.
-
----
-
-## 4. Frozen One-Shot Test Evaluation (`test_v1` and `test_tanglish`)
-
-### 4.1 Original Held-Out Test Set (`test_v1`, `N = 600`)
-| Model | Acc (95% CI) | Macro-F1 (95% CI) | Weighted-F1 | High Prec | High Rec | High F1 |
-|---|---|---|---:|---:|---:|---:|
-| Logistic Regression (`word_char_12k`) | 0.5783 | 0.5675 | 0.5812 | 0.6923 | 0.6750 | 0.6835 |
-| Linear SVM (`word_char_12k`) | 0.6067 | 0.5781 | 0.5991 | 0.6923 | 0.6750 | 0.6835 |
-| Random Forest (`word_char_12k`) | 0.6300 | 0.5836 | 0.6077 | 0.8103 | 0.5875 | 0.6812 |
-| BiLSTM (`oversampling`) | 0.6017 | 0.5993 | 0.6041 | 0.7500 | 0.7125 | 0.7308 |
-| DistilBERT (standalone) | 0.6167 `[0.5783, 0.6567]` | 0.6068 `[0.5668, 0.6476]` | 0.6241 | 0.6512 | 0.7000 | 0.6747 |
-| mDistilBERT (standalone) | 0.4767 | 0.4894 | 0.4859 | 0.5904 | 0.6125 | 0.6012 |
-| Old Scalar Hybrid | 0.5467 `[0.5083, 0.5867]` | 0.5632 `[0.5242, 0.6000]` | 0.5606 | 0.7534 | 0.6875 | 0.7190 |
-| **Final Learned Fusion (frozen)** | **0.6350** `[0.5950, 0.6700]` | **0.6234** `[0.5840, 0.6592]` | **0.6374** | **0.6932** | **0.7625** | **0.7262** |
-
-*(Note: `Learned Fusion (no override)` and `Learned Fusion (with override)` produced identical `0.6350 / 0.6234` on `test_v1` because the 1 direct-threat-matched message was already classified as `High`; raw untuned OOF fusion scored `0.6400 / 0.6287` with `High_rec=0.7500`.)*
-
-**`Final Learned Fusion` Per-Class Breakdown & Confusion Matrix (`test_v1`):**
-- `None` (`n=250`): P `0.7706`, R `0.7120`, F1 `0.7401` | Row: `[178, 32, 35, 5]`
-- `Low` (`n=150`): P `0.5369`, R `0.5333`, F1 `0.5351` | Row: `[33, 80, 28, 9]`
-- `Medium` (`n=120`): P `0.4697`, R `0.5167`, F1 `0.4921` | Row: `[15, 30, 62, 13]`
-- `High` (`n=80`): P `0.6932`, R `0.7625`, F1 `0.7262` | Row: `[5, 7, 7, 61]`
-
-### 4.2 Code-Mixed Tanglish Test Set (`test_tanglish`, `N = 300`)
-| Model | Acc (95% CI) | Macro-F1 (95% CI) | Weighted-F1 | High Prec | High Rec | High F1 |
-|---|---|---|---:|---:|---:|---:|
-| Logistic Regression (`word_char_12k`) | 0.4967 | 0.4882 | 0.4830 | 0.6087 | 0.8400 | 0.7059 |
-| Linear SVM (`word_char_12k`) | 0.5100 | 0.4912 | 0.4854 | 0.7037 | 0.7600 | 0.7308 |
-| Random Forest (`word_char_12k`) | 0.5033 | 0.4683 | 0.4518 | 0.8478 | 0.7800 | 0.8125 |
-| BiLSTM (`oversampling`) | 0.4900 | 0.4724 | 0.4747 | 0.6585 | 0.5400 | 0.5934 |
-| DistilBERT (standalone) | 0.4400 `[0.3833, 0.4967]` | 0.4468 `[0.3907, 0.5012]` | 0.4470 | 0.6000 | 0.5400 | 0.5684 |
-| mDistilBERT (standalone) | 0.4067 | 0.4023 | 0.3984 | 0.4853 | 0.6600 | 0.5593 |
-| Old Scalar Hybrid | 0.4333 `[0.3767, 0.4867]` | 0.4499 `[0.3867, 0.5040]` | 0.4466 | 0.7000 | 0.4200 | 0.5250 |
-| **Final Learned Fusion (frozen)** | **0.5533** `[0.4966, 0.6067]` | **0.5514** `[0.4985, 0.6035]` | **0.5386** | **0.7121** | **0.9400** | **0.8103** |
-
-**`Final Learned Fusion` Per-Class Breakdown & Confusion Matrix (`test_tanglish`):**
-- `None` (`n=100`): P `0.6633`, R `0.6500`, F1 `0.6566` | Row: `[65, 21, 10, 4]`
-- `Low` (`n=75`): P `0.3763`, R `0.4667`, F1 `0.4167` | Row: `[22, 35, 12, 6]`
-- `Medium` (`n=75`): P `0.4419`, R `0.2533`, F1 `0.3220` | Row: `[11, 36, 19, 9]`
-- `High` (`n=50`): P `0.7121`, R `0.9400`, F1 `0.8103` | Row: `[0, 1, 2, 47]`
+- **Corpus Splits (`6,300` messages, zero overlap):** `train_v2 = 4,400`, `val_v2 = 1,000`, `test_v1 = 600` (frozen), `test_tanglish = 300` (`43.41%` code-mixed/Tamil across corpus).
+- **Root Normalization Discovery (Stage A, `LinearSVC C=0.25`):**
+  - `legacy_clean_only` (stopword/punctuation-stripped): `0.5570` Val Acc / `0.5306` Macro-F1 / `0.7290` Binary Acc
+  - **`rich_norm_only`** (preserving pronouns, negations, demojised tags, punctuation + leetspeak/Tanglish normalization, multi-channel `word(1,3)` + `char_wb(2,5)` + `char(3,5)`): **`0.6600` Val Acc / `0.6513` Macro-F1 / `0.7870` Binary Acc** (**+10.30% Acc, +12.07% F1**).
+- **Single-Model Sweeps on `val_v2` (`rich_norm_only` + 17 Engineered Lexical/Rule/URL Features):**
+  - `LinearSVC (C=0.35, cw=None)`: `0.6690` Acc / `0.6594` Macro-F1
+  - `CalibratedLinearSVC (C=0.35, 3-fold sigmoid)`: `0.6630` Acc / `0.6469` Macro-F1
+  - `SGD_LogLoss (alpha=5e-5, balanced)`: `0.6580` Acc / `0.6486` Macro-F1
+  - `LogReg (C=4.0, balanced)`: `0.6570` Acc / `0.6528` Macro-F1
+  - `SparseMLP (96 hidden, alpha=0.1)`: `0.6310` Acc / `0.6131` Macro-F1
+  - `DenseEmbed_DB+mDB_LR (C=0.02, 3089d frozen layer-4)`: `0.5500` Acc / `0.5362` Macro-F1
+- **Phase 5 Validation Ablation Progression (`val_v2`, `N = 1,000`):**
+  1. `DistilBERT only`: `0.5830` Acc / `0.5730` F1 (`0.7630` BinAcc)
+  2. `BiLSTM only (oversampling)`: `0.6020` Acc / `0.5913` F1 (`0.7510` BinAcc)
+  3. `Rich TF-IDF LR`: `0.6570` Acc / `0.6528` F1 (`0.7890` BinAcc)
+  4. `Rich TF-IDF CalibratedLinearSVC`: `0.6630` Acc / `0.6469` F1 (`0.7830` BinAcc)
+  5. `Sparse-Only Stack (4 sparse + 17 cues)`: `0.6610` Acc / `0.6563` F1 (`0.8010` BinAcc)
+  6. `Portable NoCNB Meta (+BiLSTM + DistilBERT OOF)`: `0.6910` Acc / `0.6865` F1 (`0.8210` BinAcc)
+  7. **`Final Phase 5 Tuned Stack (ovr=True, tau_h=0.40, m_low=1.15, m_med=1.00)`**: **`0.6940` Acc / `0.6911` F1 / `0.6955` Weighted-F1 / `0.8230` BinAcc** (`High P=0.8219`, `High R=0.7500`, `High F1=0.7843`).
 
 ---
 
-## 5. CPU Latency Profile (`100` API messages, `20` LIME explanations)
+## 3. One-Shot Frozen Test Results (`improve/final_metrics_v2.json`)
 
-| Stage | Mean (ms) | 95th Percentile (ms) | Notes |
-|---|---:|---:|---|
-| Text normalisation & language ID | 0.40 | 0.95 | Deterministic normalisation + script/marker ID |
-| TF-IDF + Logistic Regression (`char_wb` 12k) | 1.58 | 2.62 | `< 5 ms` on both mean and p95 |
-| BiLSTM (`vocab=5,365`) | 8.22 | 13.76 | CPU sequence inference |
-| DistilBERT (`6 layers`) | 121.10 | 211.41 | Dominant latency component |
-| Rule engine, URL heuristics & learned fusion | 8.55 | 20.29 | Meta-LR + display score |
-| **Total API Response (excluding LIME)** | **139.85** | **231.48** | **Exact component sum = `139.85 ms`** |
-| LIME explanation (`40` perturbations, separate) | 1,830.20 | 3,838.13 | Post-prediction only when requested |
+### 3.1 Original Held-Out Test Set (`test_v1`, `N = 600`)
+| Model | 4-Class Acc (95% CI) | Macro-F1 (95% CI) | Binary Acc | High P / R / F1 |
+|---|---|---|---:|---|
+| Rich TF-IDF LogReg | 0.6283 `[0.5883, 0.6667]` | 0.6081 `[0.5679, 0.6458]` | 0.7750 | 0.7536 / 0.6500 / 0.6980 |
+| Rich TF-IDF SGD | 0.6267 | 0.5998 | 0.7733 | 0.7105 / 0.6750 / 0.6923 |
+| Rich TF-IDF SparseMLP | 0.6283 | 0.5908 | 0.7500 | 0.7344 / 0.5875 / 0.6528 |
+| Rich CalibratedLinearSVC | 0.6483 `[0.6100, 0.6883]` | 0.6152 `[0.5736, 0.6531]` | 0.7683 | 0.7761 / 0.6500 / 0.7075 |
+| BiLSTM (`oversampling`) | 0.6017 | 0.5993 | 0.7433 | 0.7500 / 0.7125 / 0.7308 |
+| DistilBERT (`full 6-layer`) | 0.6167 `[0.5783, 0.6567]` | 0.6068 `[0.5668, 0.6476]` | 0.7850 | 0.6512 / 0.7000 / 0.6747 |
+| Phase 3 Learned Fusion | 0.6350 `[0.5950, 0.6700]` | 0.6234 `[0.5840, 0.6592]` | 0.7917 | 0.6932 / 0.7625 / 0.7262 |
+| Phase 5 OptStack (NoPost) | 0.6567 `[0.6183, 0.6933]` | 0.6380 `[0.5983, 0.6754]` | 0.8050 | 0.7000 / 0.7000 / 0.7000 |
+| **Phase 5 OptStack (Final)** | **0.6650** `[0.6283, 0.7017]` | **0.6472** `[0.6069, 0.6848]` | **0.8083** | 0.7000 / 0.7000 / 0.7000 |
+
+- **Confusion Matrix (`Phase 5 Final`, `test_v1`):** `None [191, 16, 38, 5]`, `Low [31, 81, 32, 6]`, `Medium [18, 18, 71, 13]`, `High [7, 5, 12, 56]`.
+- **Per-Class F1 (`test_v1`):** `None = 0.7686`, `Low = 0.6000`, `Medium = 0.5201`, `High = 0.7000`.
+- **Direct-Threat Override Scope:** `1` message triggered, `0` changed beyond thresholded meta-prediction (`NoOverride` == `Final`).
+
+### 3.2 Held-Out Tanglish Test Set (`test_tanglish`, `N = 300`)
+| Model | 4-Class Acc (95% CI) | Macro-F1 (95% CI) | Binary Acc | High P / R / F1 |
+|---|---|---|---:|---|
+| Rich TF-IDF LogReg | 0.5733 `[0.5167, 0.6267]` | 0.5777 `[0.5189, 0.6257]` | 0.7567 | 0.8723 / 0.8200 / 0.8454 |
+| Rich TF-IDF SGD | 0.5933 | 0.5861 | 0.7600 | 0.8235 / 0.8400 / 0.8317 |
+| Rich CalibratedLinearSVC | 0.5900 `[0.5333, 0.6433]` | 0.5775 `[0.5244, 0.6285]` | 0.7533 | 0.8776 / 0.8600 / 0.8687 |
+| BiLSTM (`oversampling`) | 0.4900 | 0.4724 | 0.7033 | 0.6585 / 0.5400 / 0.5934 |
+| DistilBERT (`full 6-layer`) | 0.4400 `[0.3833, 0.4967]` | 0.4468 `[0.3907, 0.5012]` | 0.7300 | 0.6000 / 0.5400 / 0.5684 |
+| Phase 3 Learned Fusion | 0.5533 `[0.4966, 0.6067]` | 0.5514 `[0.4985, 0.6034]` | 0.7733 | 0.7121 / 0.9400 / 0.8103 |
+| **Phase 5 OptStack (Final)** | **0.5933** `[0.5333, 0.6500]` | **0.5970** `[0.5412, 0.6471]` | **0.7900** | **0.8214 / 0.9200 / 0.8679** |
+
+- **Confusion Matrix (`Phase 5 Final`, `test_tanglish`):** `None [71, 15, 11, 3]`, `Low [19, 39, 14, 3]`, `Medium [15, 34, 22, 4]`, `High [0, 2, 2, 46]`.
 
 ---
 
-## 6. Tanglish Normalisation & Vocabulary Measurements (`data_v2`)
+## 4. CPU Latency Breakdown (`100` messages)
 
-- `LEET_MAP`: **9** mappings | `NORMALIZATION_DICT`: **47** canonical terms | `slang_dict.json`: **40** entries | `TANGLISH_MARKERS`: **97** tokens.
-- Threat lexicons: **59** English phrases (`ENGLISH_CREDENTIALS/FINANCIAL/URGENCY/PHISHING/MALWARE`), **20** Tanglish phrases, **11** `SAFE_EXEMPTIONS`, **4** `DEFAULT_RULES`, **9** `SHORTENERS`, **11** `SUSPICIOUS_TLDS`.
-- Fuzzy matching (`sim >= 0.75`, `D_lev <= 2`, `len >= 4`, **14** ambiguous short-token guards, tie-breaker `(-sim, |Δlen|, alpha)`): called during runtime analysis strictly on `ENGLISH_CREDENTIALS` (`analyzer.py`) and during evaluation for lexicon coverage measurement (`19.03%` = `3,535 / 18,579` code-mixed tokens covered).
-- Character-subword + BiLSTM vocabulary coverage across validation and both test sets (`N = 1,900`): **`99.55%`** (`21,669 / 21,767` word tokens), vs `5,365`-word BiLSTM vocabulary and `12,000`-feature `char_wb` TF-IDF vocabulary.
+| Component | Mean (ms) | 95th Pct. (ms) |
+|---|---:|---:|
+| Normalization, Rule & 17 Engineered Cues | 11.19 | 28.81 |
+| Rich Sparse Ensemble (4 models) | 18.11 | 27.85 |
+| BiLSTM | 15.24 | 19.01 |
+| DistilBERT (6 layers) | 104.89 | 181.90 |
+| Meta-Learner & Postprocessing | 0.61 | 0.83 |
+| **Total API Response (excl. LIME)** | **150.05** | **223.31** |
+| LIME Explanation (20 msgs, 150 pert.) | 6878.20 | 12173.70 |
+
+---
+
+## 5. Complete Modified & Added Files Inventory
+
+- **Backups Created (`backups/pre_integration/`):** Original `main.py`, `schemas.py`, `models.py`, `session.py`, `explain.py`, `App.jsx`.
+- **Forensic & Phase 5 Scripts/Artifacts:**
+  - `improve/forensic_975_audit.py`, `improve/forensic_audit.json`
+  - `improve/__init__.py`, `improve/feature_engineering.py`
+  - `improve/run_phase5_optimize.py`, `improve/experiments_v2_opt.csv`, `improve/final_config_v2.json`, `improve/oof_predictions_train_v2_opt.npz`, `improve/models_v2_opt/*`
+  - `improve/run_phase5_final_eval.py`, `improve/final_metrics_v2.json`, `improve/figures/model_comparison_v2_opt.png`
+- **Live Application Integration:**
+  - `src/models/severity_inference.py` (new Phase 5 stacked predictor)
+  - `src/api/main.py` (`/predict`, `/predict/batch`, `lifespan` warmup wired to Phase 5)
+  - `src/api/schemas.py` (`severity` and `risk_score` fields on `PredictionResponse`)
+  - `src/db/session.py` (safe SQLite `ALTER TABLE threat_rules` auto-migration in `init_db()`)
+  - `src/explainability/explain.py` (integrated vectorized batch ablation on Phase 5 model)
+  - `frontend/src/App.jsx` (`Cyberbullying Monitor` 4-class severity badge + risk score + LIME HTML; threat radar & analytics vertical layout)
+  - `frontend/src/components/AmbientBackground.jsx` (clamped canvas click-ripple elapsed time & radius)
+- **Paper & Reviewer Deliverables (`paper_final/`):**
+  - `paper_final/Final_Paper.docx`, `paper_final/Final_Paper.pdf` (`8` pages, IEEE format)
+  - `paper_final/Response_to_Reviewers.docx`
+  - `paper_final/Change_Log.md`, `paper_final/OPEN_ITEMS.md`, `paper_final/IEEE_Checklist.md`, `improve/REPORT.md`

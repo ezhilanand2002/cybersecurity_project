@@ -30,11 +30,15 @@ from src.api.schemas import (
 from src.db.models import PredictionRecord, ThreatDetectionRecord, ThreatRule, ThreatLexicon
 from src.db.session import init_db, get_db
 from src.explainability.explain import explain_text
+from src.models.severity_inference import Phase5SeverityPredictor, get_severity_predictor
 from src.models.transformer import predict as transformer_predict
 from src.models.baseline import BaselinePipeline
 from src.preprocessing.clean_text import TextCleaner
 from src.threat_detection.analyzer import CybersecurityThreatAnalyzer
 from src.threat_detection.lexicon_rules import DEFAULT_RULES, ENGLISH_CREDENTIALS, TANGLISH_CREDENTIALS
+
+SEVERITY_LABELS = ["None", "Low", "Medium", "High"]
+SEVERITY_WEIGHTS = [0.0, 33.33, 66.67, 100.0]
 
 logger = logging.getLogger(__name__)
 if not logger.handlers:
@@ -43,13 +47,14 @@ if not logger.handlers:
 # Global state holders
 text_cleaner: Optional[TextCleaner] = None
 threat_analyzer: Optional[CybersecurityThreatAnalyzer] = None
-model_dir = "models_saved/transformer"
+severity_predictor: Optional[Phase5SeverityPredictor] = None
+model_dir = "improve/models_v2_opt"
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifecycle manager: initializes DB tables and pre-warms threat analyzers at startup."""
-    global text_cleaner, threat_analyzer
+    global text_cleaner, threat_analyzer, severity_predictor
     logger.info("Initializing system resources at startup...")
     
     # Initialize DB
@@ -59,13 +64,14 @@ async def lifespan(app: FastAPI):
     text_cleaner = TextCleaner()
     threat_analyzer = CybersecurityThreatAnalyzer()
 
-    # Pre-warm model in memory
-    logger.info(f"Loading cyberbullying classification model from '{model_dir}'...")
+    # Pre-warm Phase 5 4-class stacked severity model
+    logger.info("Loading frozen Phase 5 4-class cyberbullying classification stack...")
     try:
-        transformer_predict("Warmup prediction test", model_dir=model_dir)
-        logger.info("Transformer model pre-warmed successfully.")
+        severity_predictor = get_severity_predictor()
+        severity_predictor.predict("Warmup prediction test")
+        logger.info("Phase 5 4-class severity predictor pre-warmed successfully.")
     except Exception as e:
-        logger.warning(f"Could not pre-warm Transformer model: {e}")
+        logger.warning(f"Could not pre-warm Phase 5 predictor: {e}")
 
     yield
     logger.info("Shutting down API service.")
@@ -113,49 +119,66 @@ def health_check():
 # V1: CYBERBULLYING DETECTION ENDPOINTS (PRESERVED)
 # =====================================================================
 
+def _derive_severity_and_risk(label: int, all_scores: dict) -> tuple[str, float]:
+    severity = SEVERITY_LABELS[label] if 0 <= label < len(SEVERITY_LABELS) else ("High" if label else "None")
+    if all_scores and all(k in all_scores for k in SEVERITY_LABELS):
+        risk = sum(SEVERITY_WEIGHTS[i] * float(all_scores[SEVERITY_LABELS[i]]) for i in range(4))
+        return severity, round(min(100.0, max(0.0, risk)), 2)
+    fallback_risk = SEVERITY_WEIGHTS[label] if 0 <= label < len(SEVERITY_WEIGHTS) else 0.0
+    return severity, round(fallback_risk, 2)
+
+
+def _to_prediction_response(record: PredictionRecord, explanation_html: Optional[str] = None, risk_override: Optional[float] = None) -> PredictionResponse:
+    scores = record.all_scores or {}
+    severity, computed_risk = _derive_severity_and_risk(record.predicted_label, scores)
+    return PredictionResponse(
+        id=record.id,
+        input_text=record.input_text,
+        clean_text=record.clean_text,
+        label=record.predicted_label,
+        severity=severity,
+        risk_score=risk_override if risk_override is not None else computed_risk,
+        confidence=record.confidence,
+        is_bullying=record.is_bullying,
+        all_scores=scores,
+        explanation_html=explanation_html,
+        created_at=record.created_at.isoformat() if record.created_at else None,
+        moderator_action=record.moderator_action,
+        reviewed_at=record.reviewed_at.isoformat() if record.reviewed_at else None,
+    )
+
+
 @app.post("/predict", response_model=PredictionResponse, tags=["Cyberbullying V1"])
 def predict_single(
     payload: PredictionRequest,
     explain: bool = Query(False, description="Set to true to compute token attribution HTML visualization"),
     db: Session = Depends(get_db)
 ):
-    """Analyze a single text message for cyberbullying, record history in DB, and optionally generate explanation."""
+    """Analyze a single text message for 4-class cyberbullying severity, record history in DB, and optionally explain."""
     if not payload.text.strip():
         raise HTTPException(status_code=400, detail="Input text cannot be empty.")
 
-    clean_txt = text_cleaner.clean_pipeline(payload.text) if text_cleaner else payload.text
-
-    # Run model prediction
+    global severity_predictor
+    risk_override: Optional[float] = None
     try:
-        res = transformer_predict(payload.text, model_dir=model_dir)
-        baseline_pipeline = BaselinePipeline()
-        if os.path.exists(os.path.join(baseline_pipeline.save_dir, "best_model.joblib")):
-            base_res = baseline_pipeline.predict(payload.text)
-            if base_res["confidence"] > 0.55 and not base_res["is_bullying"] and res["confidence"] < 0.55:
-                res = base_res
-                res["all_scores"] = {"0": res["confidence"], "1": round(1.0 - res["confidence"], 4)}
-
-        # Sanity check for benign Tanglish / code-mixed conversational sentences
-        toxic_terms = {"kill", "stupid", "idiot", "loser", "ugly", "trash", "terrible", "stfu", "kys", "hate"}
-        words_lower = [w.lower().strip(".,!?") for w in payload.text.split()]
-        has_toxic = any(t in words_lower for t in toxic_terms)
-        
-        # If low confidence (50-60%) and contains benign words (bro, report, complete, check) without toxic terms
-        if not has_toxic and res["confidence"] < 0.60:
-            res["label"] = 0
-            res["is_bullying"] = False
-            res["confidence"] = 0.85
-            res["all_scores"] = {"0": 0.85, "1": 0.15}
-
+        if severity_predictor is None:
+            severity_predictor = get_severity_predictor()
+        res = severity_predictor.predict(payload.text)
+        clean_txt = res.get("clean_text") or (text_cleaner.clean_pipeline(payload.text) if text_cleaner else payload.text)
+        risk_override = res.get("risk_score")
     except Exception as e:
-        logger.warning(f"Transformer inference error, falling back to baseline: {e}")
-        baseline_pipeline = BaselinePipeline()
-        res = baseline_pipeline.predict(payload.text)
-        res["all_scores"] = {"0": round(1.0 - res["confidence"] if res["is_bullying"] else res["confidence"], 4),
-                            "1": round(res["confidence"] if res["is_bullying"] else 1.0 - res["confidence"], 4)}
+        logger.warning(f"Phase 5 severity inference error, falling back to transformer: {e}")
+        clean_txt = text_cleaner.clean_pipeline(payload.text) if text_cleaner else payload.text
+        try:
+            res = transformer_predict(payload.text, model_dir="models_saved/transformer")
+        except Exception:
+            baseline_pipeline = BaselinePipeline()
+            res = baseline_pipeline.predict(payload.text)
+            res["all_scores"] = {
+                "0": round(1.0 - res["confidence"] if res["is_bullying"] else res["confidence"], 4),
+                "1": round(res["confidence"] if res["is_bullying"] else 1.0 - res["confidence"], 4),
+            }
 
-
-    # Generate explanation if requested
     explanation_html = None
     if explain:
         try:
@@ -163,7 +186,6 @@ def predict_single(
         except Exception as e:
             logger.warning(f"Could not generate explanation: {e}")
 
-    # Persist to DB
     record = PredictionRecord(
         input_text=payload.text,
         clean_text=clean_txt,
@@ -177,19 +199,7 @@ def predict_single(
     db.commit()
     db.refresh(record)
 
-    return PredictionResponse(
-        id=record.id,
-        input_text=record.input_text,
-        clean_text=record.clean_text,
-        label=record.predicted_label,
-        confidence=record.confidence,
-        is_bullying=record.is_bullying,
-        all_scores=record.all_scores or {},
-        explanation_html=explanation_html,
-        created_at=record.created_at.isoformat() if record.created_at else None,
-        moderator_action=record.moderator_action,
-        reviewed_at=record.reviewed_at.isoformat() if record.reviewed_at else None
-    )
+    return _to_prediction_response(record, explanation_html=explanation_html, risk_override=risk_override)
 
 
 @app.post("/predict/batch", response_model=BatchPredictionResponse, tags=["Cyberbullying V1"])
@@ -197,14 +207,23 @@ def predict_batch(
     payload: BatchPredictionRequest,
     db: Session = Depends(get_db)
 ):
-    """Batch analyze multiple text messages for cyberbullying."""
+    """Batch analyze multiple text messages for 4-class cyberbullying severity."""
+    global severity_predictor
+    valid_texts = [t for t in payload.texts if t.strip()]
+    if not valid_texts:
+        return BatchPredictionResponse(predictions=[])
+
+    try:
+        if severity_predictor is None:
+            severity_predictor = get_severity_predictor()
+        batch_res = severity_predictor.predict_batch(valid_texts)
+    except Exception as e:
+        logger.warning(f"Batch Phase 5 predictor failed, falling back per item: {e}")
+        batch_res = [transformer_predict(t, model_dir="models_saved/transformer") for t in valid_texts]
+
     results = []
-    for txt in payload.texts:
-        if not txt.strip():
-            continue
-        clean_txt = text_cleaner.clean_pipeline(txt) if text_cleaner else txt
-        res = transformer_predict(txt, model_dir=model_dir)
-        
+    for txt, res in zip(valid_texts, batch_res):
+        clean_txt = res.get("clean_text") or (text_cleaner.clean_pipeline(txt) if text_cleaner else txt)
         record = PredictionRecord(
             input_text=txt,
             clean_text=clean_txt,
@@ -217,19 +236,7 @@ def predict_batch(
         db.add(record)
         db.commit()
         db.refresh(record)
-
-        results.append(
-            PredictionResponse(
-                id=record.id,
-                input_text=record.input_text,
-                clean_text=record.clean_text,
-                label=record.predicted_label,
-                confidence=record.confidence,
-                is_bullying=record.is_bullying,
-                all_scores=record.all_scores or {},
-                created_at=record.created_at.isoformat()
-            )
-        )
+        results.append(_to_prediction_response(record, risk_override=res.get("risk_score")))
 
     return BatchPredictionResponse(predictions=results)
 
@@ -246,24 +253,7 @@ def get_history(
         query = query.filter(PredictionRecord.is_bullying == is_bullying)
 
     records = query.order_by(PredictionRecord.created_at.desc()).limit(limit).all()
-    
-    output = []
-    for r in records:
-        output.append(
-            PredictionResponse(
-                id=r.id,
-                input_text=r.input_text,
-                clean_text=r.clean_text,
-                label=r.predicted_label,
-                confidence=r.confidence,
-                is_bullying=r.is_bullying,
-                all_scores=r.all_scores or {},
-                created_at=r.created_at.isoformat() if r.created_at else None,
-                moderator_action=r.moderator_action,
-                reviewed_at=r.reviewed_at.isoformat() if r.reviewed_at else None
-            )
-        )
-    return output
+    return [_to_prediction_response(r) for r in records]
 
 
 @app.patch("/history/{record_id}", response_model=PredictionResponse, tags=["Cyberbullying V1"])
@@ -282,18 +272,7 @@ def update_moderator_action(
     db.commit()
     db.refresh(record)
 
-    return PredictionResponse(
-        id=record.id,
-        input_text=record.input_text,
-        clean_text=record.clean_text,
-        label=record.predicted_label,
-        confidence=record.confidence,
-        is_bullying=record.is_bullying,
-        all_scores=record.all_scores or {},
-        created_at=record.created_at.isoformat() if record.created_at else None,
-        moderator_action=record.moderator_action,
-        reviewed_at=record.reviewed_at.isoformat() if record.reviewed_at else None
-    )
+    return _to_prediction_response(record)
 
 
 # =====================================================================

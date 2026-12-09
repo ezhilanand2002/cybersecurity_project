@@ -836,9 +836,9 @@ export default function App() {
         {/* TAB 2: CYBERBULLYING MONITOR */}
         {activeTab === 'cyberbullying' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-5">
+            <div className="lg:col-span-5 space-y-6">
               <div className={`rounded-2xl p-5 border ${isLight ? 'bg-white border-slate-200 shadow-sm' : 'bg-slate-900/60 border-slate-800'}`}>
-                <h2 className="text-sm font-semibold uppercase mb-4 font-orbitron">Cyberbullying Inspector</h2>
+                <h2 className="text-sm font-semibold uppercase mb-4 font-orbitron">Cyberbullying Inspector (4-Class Severity)</h2>
                 <form onSubmit={handleAnalyze} className="space-y-4">
                   <textarea
                     rows={4}
@@ -852,21 +852,50 @@ export default function App() {
                   </button>
                 </form>
               </div>
+
+              {currentAnalysis && (
+                <div className={`rounded-2xl p-5 border space-y-3 ${isLight ? 'bg-white border-slate-200 shadow-sm' : 'bg-slate-900/60 border-slate-800'}`}>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-mono uppercase text-slate-400">Severity Prediction</span>
+                    <span className={`px-2.5 py-0.5 rounded text-xs font-bold border ${
+                      currentAnalysis.severity === 'High'
+                        ? 'bg-red-500/20 text-red-400 border-red-500/40'
+                        : currentAnalysis.severity === 'Medium'
+                        ? 'bg-amber-500/20 text-amber-400 border-amber-500/40'
+                        : currentAnalysis.severity === 'Low'
+                        ? 'bg-yellow-500/20 text-yellow-400 border-yellow-500/40'
+                        : 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40'
+                    }`}>
+                      {currentAnalysis.severity || (currentAnalysis.is_bullying ? 'Bullying' : 'None')}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-xs font-mono">
+                    <span>Risk Score: {currentAnalysis.risk_score ?? 0}/100</span>
+                    <span>Conf: {(currentAnalysis.confidence * 100).toFixed(1)}%</span>
+                  </div>
+                  {currentAnalysis.explanation_html && (
+                    <div className="pt-2" dangerouslySetInnerHTML={{ __html: currentAnalysis.explanation_html }} />
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="lg:col-span-7">
               <div className={`rounded-2xl p-5 border ${isLight ? 'bg-white border-slate-200 shadow-sm' : 'bg-slate-900/60 border-slate-800'}`}>
                 <h3 className="text-sm font-semibold uppercase mb-4 font-orbitron">Cyberbullying Feed</h3>
                 <div className="space-y-3 max-h-[500px] overflow-y-auto">
-                  {history.map((record) => (
-                    <div key={record.id} className={`p-4 rounded-xl border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-slate-900 border-slate-800'}`}>
-                      <p className="text-sm">"{record.input_text}"</p>
-                      <div className="flex justify-between text-xs mt-2 font-mono">
-                        <span>Label: {record.is_bullying ? 'BULIYING' : 'CLEAN'}</span>
-                        <span>Conf: {(record.confidence * 100).toFixed(1)}%</span>
+                  {history.map((record) => {
+                    const sev = record.severity || (record.is_bullying ? 'Bullying' : 'None');
+                    return (
+                      <div key={record.id} className={`p-4 rounded-xl border ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-slate-900 border-slate-800'}`}>
+                        <p className="text-sm">"{record.input_text}"</p>
+                        <div className="flex justify-between text-xs mt-2 font-mono">
+                          <span>Severity: {sev} {record.risk_score !== undefined && record.risk_score !== null ? `(${record.risk_score})` : ''}</span>
+                          <span>Conf: {(record.confidence * 100).toFixed(1)}%</span>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             </div>

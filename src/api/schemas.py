@@ -22,6 +22,8 @@ class PredictionResponse(BaseModel):
     input_text: str
     clean_text: Optional[str] = None
     label: int
+    severity: Optional[str] = None
+    risk_score: Optional[float] = None
     confidence: float
     is_bullying: bool
     all_scores: Dict[str, float]

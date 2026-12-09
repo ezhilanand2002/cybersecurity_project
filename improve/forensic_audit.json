@@ -1,0 +1,198 @@
+{
+  "saved_models": {
+    "baseline_binary": {
+      "vocab_size": 119,
+      "ngram_range": [
+        1,
+        2
+      ],
+      "classes": [
+        0,
+        1
+      ],
+      "sample_vocab_tokens": [
+        "agree",
+        "agree fine",
+        "angry_face",
+        "asked",
+        "away",
+        "away fake",
+        "back",
+        "back going",
+        "bad",
+        "bad day",
+        "care",
+        "care think",
+        "cares",
+        "cares angry_face",
+        "complete",
+        "complete garbage",
+        "day",
+        "day everyone",
+        "day not",
+        "enraged_face",
+        "everyone",
+        "everyone smiling_face_with_smiling_eyes",
+        "face_with_symbols_on_mouth",
+        "fake",
+        "fake person"
+      ]
+    }
+  },
+  "datasets": {
+    "sample_csv": {
+      "rows": 15,
+      "cols": [
+        "text",
+        "label"
+      ]
+    },
+    "clean_csv": {
+      "rows": 14,
+      "cols": [
+        "text",
+        "clean_text"
+      ]
+    },
+    "dataset_v1_csv": {
+      "rows": 3930,
+      "cols": [
+        "text",
+        "severity",
+        "severity_label",
+        "binary_label",
+        "source",
+        "platform",
+        "source_label",
+        "language"
+      ]
+    },
+    "train_4class_v1": {
+      "rows": 2748,
+      "cols": [
+        "text",
+        "severity",
+        "severity_label",
+        "binary_label",
+        "source",
+        "platform",
+        "source_label",
+        "language"
+      ]
+    },
+    "val_4class_v1": {
+      "rows": 591,
+      "cols": [
+        "text",
+        "severity",
+        "severity_label",
+        "binary_label",
+        "source",
+        "platform",
+        "source_label",
+        "language"
+      ]
+    },
+    "test_4class_v1": {
+      "rows": 591,
+      "cols": [
+        "text",
+        "severity",
+        "severity_label",
+        "binary_label",
+        "source",
+        "platform",
+        "source_label",
+        "language"
+      ]
+    },
+    "test_v1_csv": {
+      "rows": 591,
+      "cols": [
+        "text",
+        "severity",
+        "severity_label",
+        "binary_label",
+        "source",
+        "platform",
+        "source_label",
+        "language"
+      ]
+    },
+    "test_tanglish_csv": {
+      "rows": 300,
+      "cols": [
+        "text",
+        "severity",
+        "severity_label",
+        "binary_label",
+        "source",
+        "platform",
+        "source_label",
+        "language"
+      ]
+    },
+    "data_v2_train_val_noise": {
+      "rows": 5400,
+      "unique_norm_texts": 5398,
+      "duplicate_norm_rows": 4,
+      "conflicting_severity_texts": 0
+    }
+  },
+  "evaluations": {
+    "legacy_baseline_on_sample_csv": {
+      "n": 15,
+      "accuracy": 1.0,
+      "macro_f1": 1.0
+    },
+    "legacy_distilbert_binary_on_sample_csv": {
+      "n": 15,
+      "num_labels": 2,
+      "accuracy": 0.4666666666666667,
+      "macro_f1": 0.3181818181818182
+    },
+    "legacy_baseline_on_test_v1_binary": {
+      "n": 600,
+      "accuracy": 0.4766666666666667,
+      "macro_f1": 0.4344108746817811
+    },
+    "legacy_distilbert_binary_on_test_v1_binary": {
+      "n": 600,
+      "num_labels": 2,
+      "accuracy": 0.5783333333333334,
+      "macro_f1": 0.41217244490568816
+    },
+    "v1_lr_binary_none_vs_bullying": {
+      "train_acc_leaky": 0.8679411764705882,
+      "test_acc_leaky": 0.795,
+      "test_acc_leakfree": 0.79,
+      "test_f1_leakfree": 0.7877334651107941
+    },
+    "v1_lr_four_class_severity": {
+      "train_acc_leaky": 0.865,
+      "test_acc_leaky": 0.6316666666666667,
+      "test_acc_leakfree": 0.625,
+      "test_f1_leakfree": 0.5956358175221554
+    },
+    "saved_lr_4class_v1_on_test_v1": {
+      "accuracy": 0.6383333333333333,
+      "macro_f1": 0.6127182477313959,
+      "binary_collapsed_acc": 0.7633333333333333
+    },
+    "saved_svm_4class_v1_on_test_v1": {
+      "accuracy": 0.62,
+      "macro_f1": 0.5866092401998271,
+      "binary_collapsed_acc": 0.745
+    },
+    "saved_rf_4class_v1_on_test_v1": {
+      "accuracy": 0.645,
+      "macro_f1": 0.6164087278441355,
+      "binary_collapsed_acc": 0.7416666666666667
+    },
+    "saved_transformer_4class_on_test_v1": {
+      "accuracy": 0.625,
+      "macro_f1": 0.6057717784200387,
+      "binary_collapsed_acc": 0.8
+    }
+  }
+}

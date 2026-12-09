@@ -1,28 +1,23 @@
-# Open Items, Unverified Details & Disclosures (`paper_final/OPEN_ITEMS.md`)
+# Open Items & Integrity Disclosures (`paper_final/OPEN_ITEMS.md`)
 
-1. **Human Annotation & Cohen's Kappa (`annotation/` — Pending Human Action):**
-   - Created a 200-sample dual-annotator kit (`annotation/annotator_A.csv`, `annotation/annotator_B.csv`, `annotation/GUIDE.md`, `annotation/agreement.py`) stratified across `test_v1` (`133`) and `test_tanglish` (`67`).
-   - Running `python annotation/agreement.py` confirms **`annotation not done`** because the human `label` columns are blank. Per Hard Rule 5, zero annotations were fabricated, Cohen's kappa is NOT claimed anywhere in `Final_Paper.pdf` or `Response_to_Reviewers.docx`, and all labels in `data_v2/` remain deterministically derived.
+1. **Human Annotation Kit Pending (`annotation/`):**
+   - `annotation/annotator_A.csv` and `annotation/annotator_B.csv` (`200` stratified samples) contain blank human label columns; `python annotation/agreement.py` prints `annotation not done`. Independent expert Cohen's kappa cannot be reported until real annotators fill those files.
 
-2. **CPU-Adapted Transformer Training Scope (Disclosed in Paper & `improve/REPORT.md`):**
-   - Full 6-layer `distilbert-base-uncased` required `~19–22 min/epoch` on this CPU (`AMD Ryzen 3 3250U`, 2 physical / 4 logical cores, `5.9 GB` RAM, `cuda_available=False`), completing `3` epochs (`3,735.3 s`) at `lr=2e-5` (`0.5830` val acc / `0.5730` Macro-F1 -> promoted to `distilbert_best_v2`).
-   - Secondary transformer runs (LR sweep `{2e-5, 3e-5, 5e-5}`, 3-seed `{42, 43, 44}`, `focal_loss`/`oversampling`, `distilbert-base-multilingual-cased`, and 5-fold CV OOF fold DistilBERT) froze embeddings + bottom 4 layers (`freeze4`, updating top-2 layers + head = `14.77M` params) to fit CPU time.
-   - `distilbert_freeze4_oversampling` reflects its saved Epoch 2 checkpoint (`698.7 s`, `0.4197` val F1) after a server restart occurred during Epoch 3.
-   - `xlm-roberta-base` (`31.90 s/step`, `~74.4 min/epoch` estimated) was benchmarked and excluded due to CPU infeasibility.
+2. **Forensic Origin of Earlier `97.5%` / `0.974` / `48 ms` / `85 ms` Claim:**
+   - **Legacy Binary Vectorizer (`models_saved/baseline/vectorizer.joblib`):** `119` vocabulary terms fit strictly on the `15`-row synthetic placeholder `data/raw/sample.csv`, yielding `100%` on `sample.csv` (`N=15`) but `47.67%` binary accuracy on real `test_v1` (`N=600`).
+   - **Legacy Binary Transformer (`models_saved/transformer/`):** Configured with `2` classes (`num_labels=2`), scoring `46.67%` on `sample.csv` and `57.83%` (`Macro-F1 = 0.4122`) on `test_v1` binary.
+   - **TF-IDF Leakage in `src/models/baseline.py`:** `vectorizer.fit_transform(X_raw)` executed prior to `train_test_split`, inflating test estimates slightly (`79.50%` vs `79.00%` binary LR; `63.17%` vs `62.50%` 4-class LR on `data/raw/dataset.csv`).
+   - **Hardcoded Report Arrays (`report_content_chapters4_7.py` / `build_full_report.py` / `complete_report_generator.py`):** Contained static benchmark tables (`0.9210 / 0.9340 / 0.9180 / 0.9460 / 0.9680`, `1,161` support rows) not produced by any script. No checkpoint or script in the project achieves `97.5%` on leak-free 4-class splits (`80.83%` when Phase 5 is collapsed to binary `None` vs `Bullying`).
 
-3. **URL Feature Meta-Weight on Privacy-Stripped Corpus:**
-   - Per Rule 4, Twitter/social `@handles` and HTTP/WWW URLs were stripped from stored texts in `data_v2/` (`train_v2`, `val_v2`, `test_tanglish`) before training. Consequently, `URL_s` carried zero variance in `train_v2` and the learned meta-learner assigned `0.000` coefficient to `url_score_norm` (`learned_fusion_meta_v2.joblib`). Runtime API URL heuristics (`fuzzy_url.py` / `analyzer.py`) remain active on live unstripped inputs.
+3. **Unresolved Dataset Mapping Ambiguity (`improve/label_audit.md`):**
+   - `28/50` (`56%`) of top-confidence validation errors on `Low` / `Medium` stem from merging coarse binary offensive/hate datasets under heuristic severity rules, capping 4-class accuracy around `66–70%` without independent human re-annotation.
 
-4. **Rule Engine & Label Derivation Overlap (Disclosed in Paper Limitations):**
-   - Deterministic `Medium`/`High` mappings in `build_dataset.py` and `build_data_v2.py` (`DIRECT_THREAT_PATTERNS`, `TARGETED_HARASSMENT_CUES`, severe slurs) share patterns with the runtime rule engine, advantaging rule features.
-   - Out of `50` highest-confidence `Low`/`Medium` errors audited on `val_v2` (`improve/label_audit.md`), `28` (`56%`) trace to coarse binary source-label / deterministic mapping ambiguity and `22` (`44%`) are model errors.
+4. **Tanglish vs. URL Fuzzy-Matching Module Split:**
+   - Normalized Levenshtein matching (`sim >= 0.75`, `Dlev <= 2`, `len >= 4`) in `src/threat_detection/fuzzy_url.py` is invoked for English credential tokens (`analyzer.py`) and lexicon coverage (`measure_tanglish.py`); Tanglish phrase rules use normalized substring matching, and stored `data_v2/` splits strip URLs for privacy (causing learned offline meta-weights near `0` on URL score while live URL risk analysis remains active in `analyzer.py` / `severity_inference.py`).
 
-5. **Unmeasured Standalone Quantitative False-Positive Rate:**
-   - Intent-filtering rules (playful/quote/informative offsets) are implemented and active, but an isolated false-positive reduction percentage on benign quote/news/security corpora was not separately measured; the claim in `Final_Paper.pdf` strictly reads `"designed to reduce false positives"`.
+5. **CPU Hardware Constraint:**
+   - All experiments ran on an AMD Ryzen 3 3250U (`2` physical / `4` logical cores, `5.92 GB` RAM, no GPU). Full `xlm-roberta-base` fine-tuning (`~74.4 min/epoch` estimated on CPU) remains deferred to GPU hardware.
 
-6. **Origin of Earlier Figures (`97.5%`, `0.974`, `48 ms`, `85 ms`) & Prior Phase-0 Submission (`61.17% / 65.67%`):**
-   - For author awareness when reviewing `Response_to_Reviewers.docx` (not attributed without proof in the response letter): inspection of pre-existing workspace files (`report_content_chapters4_7.py` lines 29–51, `build_full_report.py` lines 962 & 981, `complete_report_generator.py` line 1184) found hardcoded static arrays/strings matching `1.42 ms`, `~1.44 ms`, `0.9680`, and the unbacked `97.5% / 0.974 / 48 ms / 85 ms` summary in the original submission PDF.
-   - The intermediate revision (`4,000` messages, scalar hybrid `61.17%`, DistilBERT `65.67%`, CPU latency `124.40 ms / 2086.73 ms`) originated from `build_dataset.py` + `train_severity_pipeline.py` + `finish_4class_eval.py`. In the current final paper (`paper_final/`), all reported values originate strictly from the expanded `6,300`-message `data_v2/` splits and executed `improve/` scripts (`improve/final_metrics.json`).
-
-7. **Remaining Literature Full-Text Caveat:**
-   - All bibliography DOIs/titles/venues/volumes/pages `[1]–[34]` are verified via CrossRef/publisher/ACL Anthology/DataCite records. As noted previously, paywalled full-text PDF tables for four existing manuscript citations (`[9]`, `[14]`, `[15]`, `[18]`) were not opened to inspect sub-table accuracies beyond abstracts; existing manuscript figures for `[1]–[25]` were preserved unchanged.
+6. **Remaining Manual Author Action Items:**
+   - Complete human labelling in `annotation/annotator_A.csv` & `annotator_B.csv`, then run `python annotation/agreement.py` before final camera-ready upload if reviewer feedback requires observed Cohen's kappa.
+   - Verify no residual institutional author affiliation edits are needed prior to ICIACS portal upload.

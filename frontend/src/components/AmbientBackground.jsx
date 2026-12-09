@@ -167,11 +167,11 @@ export default function AmbientBackground({ isLight = false }) {
         const nextRipples = [];
         for (let i = 0; i < state.ripples.length; i += 1) {
           const r = state.ripples[i];
-          const elapsed = now - r.bornAt;
-          const progress = elapsed / r.duration;
+          const elapsed = Math.max(0, now - r.bornAt);
+          const progress = Math.min(1, elapsed / r.duration);
           if (progress >= 1) continue;
           const easeOut = 1 - Math.pow(1 - progress, 3);
-          const radius = 14 + easeOut * r.maxRadius;
+          const radius = Math.max(1, 14 + easeOut * r.maxRadius);
           const alpha = tokens.rippleAlpha * Math.pow(1 - progress, 2);
 
           ctx.beginPath();

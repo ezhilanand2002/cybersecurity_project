@@ -32,6 +32,7 @@ data/*.sqlite*
 # Oversized HuggingFace weights (>100 MB GitHub blob limit) & activation caches
 *.safetensors
 improve/models_v2/cache_h4_*.pt
+improve/models_v2_opt/mlp_v2.joblib
 
 # Environment & Credentials
 .env

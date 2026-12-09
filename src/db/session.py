@@ -67,9 +67,16 @@ SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 
 def init_db() -> None:
-    """Initialize database tables if missing."""
+    """Initialize database tables if missing and safely migrate legacy columns."""
     try:
         Base.metadata.create_all(bind=engine)
+        if engine.dialect.name == "sqlite":
+            with engine.begin() as conn:
+                cols = {row[1] for row in conn.exec_driver_sql("PRAGMA table_info(threat_rules)").fetchall()}
+                if cols and "language" not in cols:
+                    conn.exec_driver_sql("ALTER TABLE threat_rules ADD COLUMN language VARCHAR(64) DEFAULT 'All'")
+                if cols and "recommendation" not in cols:
+                    conn.exec_driver_sql("ALTER TABLE threat_rules ADD COLUMN recommendation VARCHAR(500)")
         logger.info("Database tables initialized successfully.")
     except Exception as e:
         logger.error(f"Error initializing database tables: {e}")

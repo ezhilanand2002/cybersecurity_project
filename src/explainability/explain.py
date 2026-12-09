@@ -18,10 +18,21 @@ class TextExplainer:
     def __init__(self, model_dir: str = "models_saved/transformer"):
         self.model_dir = model_dir
         self.prediction_func = None
+        self.batch_prediction_func = None
         self._init_predictor()
 
     def _init_predictor(self) -> None:
-        """Initialize predictor function based on available saved models."""
+        """Initialize integrated Phase 5 4-class predictor first, with legacy fallbacks."""
+        try:
+            from src.models.severity_inference import get_severity_predictor
+            pred = get_severity_predictor()
+            self.prediction_func = pred.predict
+            self.batch_prediction_func = pred.predict_batch
+            logger.info("Loaded Phase 5 integrated 4-class predictor for explainer.")
+            return
+        except Exception as e:
+            logger.warning(f"Could not load Phase 5 predictor for explainer: {e}")
+
         if os.path.exists(self.model_dir):
             try:
                 from src.models.transformer import predict as hf_predict
@@ -31,7 +42,6 @@ class TextExplainer:
             except Exception as e:
                 logger.warning(f"Could not load Transformer for explainer: {e}")
 
-        # Fallback to baseline model
         baseline_dir = "models_saved/baseline"
         if os.path.exists(os.path.join(baseline_dir, "best_model.joblib")):
             try:
@@ -43,8 +53,15 @@ class TextExplainer:
             except Exception as e:
                 logger.warning(f"Could not load Baseline for explainer: {e}")
 
+    @staticmethod
+    def _bullying_prob(res: Dict[str, Any]) -> float:
+        scores = res.get("all_scores", {})
+        if "None" in scores:
+            return float(1.0 - scores["None"])
+        return float(res["confidence"] if res.get("is_bullying", False) else (1.0 - res.get("confidence", 0.5)))
+
     def explain_tokens_lime(self, text: str) -> List[Tuple[str, float]]:
-        """Ultra-fast token contribution attribution using single-pass vectorized batch ablation."""
+        """Fast token contribution attribution using single-pass vectorized batch ablation."""
         if not text.strip():
             return []
 
@@ -52,31 +69,26 @@ class TextExplainer:
         if not words:
             return []
 
-        # If only 1 word
         if len(words) == 1:
             res = self.prediction_func(text) if self.prediction_func else {}
-            conf = res.get("confidence", 0.5) if res.get("is_bullying", False) else -res.get("confidence", 0.5)
-            return [(words[0], float(conf))]
+            p_b = self._bullying_prob(res)
+            return [(words[0], float(p_b - 0.5))]
 
-        # 1. Base prediction
+        ablated_texts = [" ".join(words[:i] + words[i + 1:]) or " " for i in range(len(words))]
+        if self.batch_prediction_func is not None:
+            all_res = self.batch_prediction_func([text] + ablated_texts)
+            base_p1 = self._bullying_prob(all_res[0])
+            return [
+                (words[i], round(float(base_p1 - self._bullying_prob(all_res[i + 1])), 4))
+                for i in range(len(words))
+            ]
+
         base_res = self.prediction_func(text) if self.prediction_func else {"confidence": 0.5, "is_bullying": False}
-        base_p1 = base_res["confidence"] if base_res.get("is_bullying", False) else (1.0 - base_res["confidence"])
-
-        # 2. Fast Ablation: Create all ablated text strings simultaneously
-        ablated_texts = []
-        for i in range(len(words)):
-            ablated_list = words[:i] + words[i+1:]
-            ablated_texts.append(" ".join(ablated_list) if ablated_list else " ")
-
-        # 3. Fast Vectorized Predictions
+        base_p1 = self._bullying_prob(base_res)
         tokens_weights = []
         for i, word in enumerate(words):
             res = self.prediction_func(ablated_texts[i])
-            p1_ablated = res["confidence"] if res.get("is_bullying", False) else (1.0 - res["confidence"])
-            # Positive weight means removing word reduced bullying score -> word contributes to bullying
-            weight = base_p1 - p1_ablated
-            tokens_weights.append((word, round(float(weight), 4)))
-
+            tokens_weights.append((word, round(float(base_p1 - self._bullying_prob(res)), 4)))
         return tokens_weights
 
 
