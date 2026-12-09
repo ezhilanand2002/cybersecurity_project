@@ -129,3 +129,79 @@ class ThreatLexicon(Base):
             "isActive": self.is_active
         }
 
+
+class AuditAssessmentRecord(Base):
+    """Stores privacy-safe metadata and AI scores for full threat intelligence submissions."""
+
+    __tablename__ = "audit_assessments"
+
+    id: int = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    message_preview: str = Column(String(220), nullable=False)
+    source: str = Column(String(60), default="Other", nullable=False)
+    category: str = Column(String(60), default="General Conversation", nullable=False)
+    language: str = Column(String(60), nullable=False)
+    severity: str = Column(String(20), nullable=False)
+    risk_score: float = Column(Float, nullable=False)
+    confidence: float = Column(Float, nullable=False)
+    threat_probability: float = Column(Float, nullable=False)
+    is_bullying: bool = Column(Boolean, nullable=False)
+    urls_count: int = Column(Integer, default=0, nullable=False)
+    suspicious_urls_count: int = Column(Integer, default=0, nullable=False)
+    duration_ms: float = Column(Float, default=0.0, nullable=False)
+    model_used: str = Column(String(80), nullable=False)
+    detected_categories: Dict[str, Any] = Column(JSON, nullable=False)
+    vector_scores: Dict[str, Any] = Column(JSON, nullable=False)
+    url_findings: Dict[str, Any] = Column(JSON, nullable=True)
+    created_at: datetime.datetime = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "id": self.id,
+            "messagePreview": self.message_preview,
+            "source": self.source,
+            "category": self.category,
+            "language": self.language,
+            "severity": self.severity,
+            "riskScore": round(float(self.risk_score), 2),
+            "confidence": round(float(self.confidence), 4),
+            "threatProbability": round(float(self.threat_probability), 4),
+            "isBullying": bool(self.is_bullying),
+            "urlsCount": int(self.urls_count),
+            "suspiciousUrlsCount": int(self.suspicious_urls_count),
+            "durationMs": round(float(self.duration_ms), 2),
+            "modelUsed": self.model_used,
+            "detectedCategories": self.detected_categories or [],
+            "vectorScores": self.vector_scores or {},
+            "urlFindings": self.url_findings or [],
+            "createdAt": self.created_at.isoformat() if self.created_at else None,
+        }
+
+
+class ModerationAuditLog(Base):
+    """Audit trail of human moderator review decisions."""
+
+    __tablename__ = "moderation_audit_logs"
+
+    id: int = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    record_id: int = Column(Integer, nullable=False, index=True)
+    record_type: str = Column(String(30), default="prediction", nullable=False)
+    action: str = Column(String(40), nullable=False)
+    previous_label: Optional[str] = Column(String(40), nullable=True)
+    new_label: Optional[str] = Column(String(40), nullable=True)
+    comment: Optional[str] = Column(Text, nullable=True)
+    moderator_id: str = Column(String(60), default="Moderator-01", nullable=False)
+    created_at: datetime.datetime = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "id": self.id,
+            "recordId": self.record_id,
+            "recordType": self.record_type,
+            "action": self.action,
+            "previousLabel": self.previous_label,
+            "newLabel": self.new_label,
+            "comment": self.comment or "",
+            "moderatorId": self.moderator_id,
+            "createdAt": self.created_at.isoformat() if self.created_at else None,
+        }
+

@@ -25,9 +25,20 @@ from src.api.schemas import (
     BatchThreatDetectResponse,
     RuleCreateRequest,
     RulePatchRequest,
-    RuleResponse
+    RuleResponse,
+    FullAnalyzeRequest,
+    URLAnalyzeRequest,
+    BatchAnalyzeRequest,
+    ModerationReviewRequest,
 )
-from src.db.models import PredictionRecord, ThreatDetectionRecord, ThreatRule, ThreatLexicon
+from src.api.analytics_service import (
+    build_dashboard_analytics,
+    inspect_urls_detailed,
+    list_builtin_datasets,
+    run_batch_intelligence,
+    run_full_intelligence_analysis,
+)
+from src.db.models import PredictionRecord, ThreatDetectionRecord, ThreatRule, ThreatLexicon, AuditAssessmentRecord, ModerationAuditLog
 from src.db.session import init_db, get_db
 from src.explainability.explain import explain_text
 from src.models.severity_inference import Phase5SeverityPredictor, get_severity_predictor
@@ -451,6 +462,76 @@ def get_lexicons():
         "tanglishCredentials": list(TANGLISH_CREDENTIALS),
         "totalTerms": len(ENGLISH_CREDENTIALS) + len(TANGLISH_CREDENTIALS)
     }
+
+
+# =====================================================================
+# V3: ADVANCED CYBER THREAT INTELLIGENCE & NLP ANALYTICS ENDPOINTS
+# =====================================================================
+
+@app.post("/api/v3/full-analyze", tags=["Threat Intelligence V3"])
+def full_intelligence_analyze(payload: FullAnalyzeRequest, db: Session = Depends(get_db)):
+    """Execute unified 4-class severity, 10-vector threat radar, URL security, and explainability assessment."""
+    if not payload.text.strip():
+        raise HTTPException(status_code=400, detail="Message content cannot be empty.")
+    return run_full_intelligence_analysis(payload.model_dump(), db=db)
+
+
+@app.post("/api/v3/analyze-urls", tags=["Threat Intelligence V3"])
+def analyze_urls_endpoint(payload: URLAnalyzeRequest):
+    """Inspect multiple URLs for IP hosts, shorteners, suspicious TLDs, HTTPS status, and domain patterns."""
+    details = inspect_urls_detailed(payload.urls, "")
+    return {"count": len(details), "urls": details}
+
+
+@app.post("/api/v3/batch-analyze", tags=["Threat Intelligence V3"])
+def batch_intelligence_analyze(payload: BatchAnalyzeRequest):
+    """Execute batch 4-class severity and cybersecurity threat classification."""
+    return run_batch_intelligence(payload.model_dump())
+
+
+@app.get("/api/v3/dashboard-analytics", tags=["Threat Intelligence V3"])
+def get_dashboard_analytics(
+    days: int = Query(30, ge=1, le=365),
+    start_date: Optional[str] = Query(None),
+    end_date: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """Return real DB-driven KPIs, 10-vector stats, trends, heatmaps, security alerts, and verified model metrics."""
+    return build_dashboard_analytics(db=db, days=days, start_date=start_date, end_date=end_date)
+
+
+@app.post("/api/v3/moderation-review", tags=["Moderator Console V3"])
+def submit_moderation_review(payload: ModerationReviewRequest, db: Session = Depends(get_db)):
+    """Record human-controlled moderator confirmation, overturn, escalation, or dismissal with audit trail."""
+    prev_label = None
+    if payload.recordType == "prediction":
+        rec = db.query(PredictionRecord).filter(PredictionRecord.id == payload.recordId).first()
+        if not rec:
+            raise HTTPException(status_code=404, detail=f"Prediction record {payload.recordId} not found.")
+        prev_label = SEVERITY_LABELS[rec.predicted_label] if 0 <= rec.predicted_label < 4 else str(rec.predicted_label)
+        rec.moderator_action = payload.action
+        rec.reviewed_at = datetime.datetime.utcnow()
+
+    log = ModerationAuditLog(
+        record_id=payload.recordId,
+        record_type=payload.recordType,
+        action=payload.action,
+        previous_label=prev_label,
+        new_label=payload.newLabel,
+        comment=payload.comment,
+        moderator_id=payload.moderatorId,
+        created_at=datetime.datetime.utcnow(),
+    )
+    db.add(log)
+    db.commit()
+    db.refresh(log)
+    return {"status": "recorded", "auditLog": log.to_dict()}
+
+
+@app.get("/api/v3/datasets/preview", tags=["Batch Analysis V3"])
+def preview_builtin_datasets():
+    """List verified local evaluation splits available for batch inspection."""
+    return {"datasets": list_builtin_datasets()}
 
 
 if __name__ == "__main__":

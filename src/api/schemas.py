@@ -117,3 +117,67 @@ class RuleResponse(BaseModel):
     isActive: bool
     createdAt: Optional[str] = None
 
+
+class SenderInfoPayload(BaseModel):
+    senderId: Optional[str] = ""
+    displayName: Optional[str] = ""
+    accountType: Optional[str] = "Individual"
+    verifiedStatus: Optional[str] = "Unverified"
+    contactStatus: Optional[str] = "Unknown"
+
+
+class RecipientInfoPayload(BaseModel):
+    recipientId: Optional[str] = ""
+    communicationType: Optional[str] = "Individual"
+    visibility: Optional[str] = "Private"
+    audience: Optional[str] = "Direct User"
+    contextType: Optional[str] = "General"
+
+
+class FullAnalyzeRequest(BaseModel):
+    text: str = Field(..., min_length=1, max_length=10000)
+    source: str = "Other"
+    category: str = "General Conversation"
+    senderInfo: Optional[SenderInfoPayload] = None
+    recipientInfo: Optional[RecipientInfoPayload] = None
+    messageDate: Optional[str] = None
+    messageTime: Optional[str] = None
+    timezone: Optional[str] = "UTC"
+    urls: List[str] = Field(default_factory=list)
+    languagePref: str = "Automatic Detection"
+    analysisMode: str = "Full Threat Intelligence Analysis"
+    confidenceThreshold: float = Field(50.0, ge=0.0, le=100.0)
+    sensitivity: str = "Medium"
+    enableUrlAnalysis: bool = True
+    enableTanglishNorm: bool = True
+    enableDirectThreatOverride: bool = True
+    enableExplainability: bool = True
+    additionalContext: Optional[str] = ""
+    storeContent: bool = False
+
+
+class URLAnalyzeRequest(BaseModel):
+    urls: List[str] = Field(..., min_length=1)
+
+
+class BatchAnalyzeItem(BaseModel):
+    id: Optional[str] = None
+    text: str
+
+
+class BatchAnalyzeRequest(BaseModel):
+    records: List[BatchAnalyzeItem] = Field(..., min_length=1, max_length=500)
+    languagePref: str = "Automatic Detection"
+    analysisMode: str = "Hybrid ML Analysis"
+    confidenceThreshold: float = Field(50.0, ge=0.0, le=100.0)
+    sensitivity: str = "Medium"
+
+
+class ModerationReviewRequest(BaseModel):
+    recordId: int
+    recordType: str = "prediction"
+    action: str = Field(..., pattern="^(confirmed|overturned|escalated|dismissed)$")
+    newLabel: Optional[str] = None
+    comment: Optional[str] = ""
+    moderatorId: str = "Moderator-01"
+
