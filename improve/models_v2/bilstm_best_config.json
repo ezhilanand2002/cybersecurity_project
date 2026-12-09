@@ -1,0 +1,6 @@
+{
+  "imbalance_method": "oversampling",
+  "vocab_size": 5365,
+  "best_epoch": 15,
+  "val_macro_f1": 0.5913
+}

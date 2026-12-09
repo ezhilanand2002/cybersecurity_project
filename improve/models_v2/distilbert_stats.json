@@ -1,0 +1,75 @@
+{
+  "cpu_adapted_note": "Embeddings and bottom 4 transformer layers frozen (top-2 layers + classifier trained: 14.77M/66.96M=22.1% params on DistilBERT; 14.77M/135.33M=10.9% on mDistilBERT). Compared against partial full 6-layer Ep3 checkpoint.",
+  "h4_extract_sec_db": 286.73,
+  "best_lr": 2e-05,
+  "best_seed_overall": 42,
+  "best_imbalance_method": "class_weights",
+  "promoted_checkpoint_tag": "full6_lr2e-5_ep3_seed42_class_weights",
+  "promoted_val_macro_f1": 0.573,
+  "full6_ep3_partial": {
+    "val_acc": 0.583,
+    "val_macro_f1": 0.573,
+    "val_high_rec": 0.6062,
+    "train_sec": 3735.3
+  },
+  "distilbert_3seed_stats": {
+    "seeds": [
+      42,
+      43,
+      44
+    ],
+    "val_acc_mean": 0.5187,
+    "val_acc_std": 0.0349,
+    "val_macro_f1_mean": 0.4925,
+    "val_macro_f1_std": 0.0396,
+    "val_high_rec_mean": 0.4417,
+    "val_high_rec_std": 0.0315
+  },
+  "lr_sweep": {
+    "2e-05": {
+      "best_epoch": 6,
+      "train_sec": 1528.8,
+      "val_acc": 0.559,
+      "val_macro_f1": 0.5382
+    },
+    "3e-05": {
+      "best_epoch": 4,
+      "train_sec": 850.51,
+      "val_acc": 0.546,
+      "val_macro_f1": 0.5158
+    },
+    "5e-05": {
+      "best_epoch": 3,
+      "train_sec": 848.81,
+      "val_acc": 0.563,
+      "val_macro_f1": 0.528
+    }
+  },
+  "imbalance_comparison": {
+    "class_weights": {
+      "val_acc": 0.559,
+      "val_macro_f1": 0.5382,
+      "val_high_rec": 0.475
+    },
+    "focal_loss": {
+      "val_acc": 0.513,
+      "val_macro_f1": 0.4803,
+      "val_high_rec": 0.3375
+    },
+    "oversampling": {
+      "val_acc": 0.469,
+      "val_macro_f1": 0.4197,
+      "val_high_rec": 0.3125
+    }
+  },
+  "mdistilbert": {
+    "model_id": "distilbert-base-multilingual-cased",
+    "license": "Apache-2.0",
+    "best_epoch": 2,
+    "train_sec": 1095.04,
+    "val_acc": 0.513,
+    "val_macro_f1": 0.5053,
+    "val_high_prec": 0.5055,
+    "val_high_rec": 0.575
+  }
+}

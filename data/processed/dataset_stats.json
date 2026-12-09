@@ -1,0 +1,46 @@
+{
+  "pool_total_dedup": 56973,
+  "selected_total": 4000,
+  "source_counts": {
+    "Davidson_HS_Off": 1566,
+    "TweetEval_HatEval": 846,
+    "Tamil_Hate_Speech": 823,
+    "TweetEval_OLID": 696,
+    "Project-Curated": 69
+  },
+  "platform_counts": {
+    "Twitter/X": 3108,
+    "YouTube/Social": 823,
+    "Project-Curated": 69
+  },
+  "language_counts": {
+    "English": 3583,
+    "Mixed": 278,
+    "Tamil-Script": 136,
+    "Tanglish": 3
+  },
+  "language_pct": {
+    "English": 89.58,
+    "Mixed": 6.95,
+    "Tamil-Script": 3.4,
+    "Tanglish": 0.07
+  },
+  "train_counts": {
+    "None": 1167,
+    "Low": 700,
+    "Medium": 560,
+    "High": 373
+  },
+  "val_counts": {
+    "None": 250,
+    "Low": 150,
+    "Medium": 120,
+    "High": 80
+  },
+  "test_counts": {
+    "None": 250,
+    "Low": 150,
+    "Medium": 120,
+    "High": 80
+  }
+}

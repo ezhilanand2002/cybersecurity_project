@@ -1,0 +1,151 @@
+{
+  "seed": 42,
+  "data_v2_splits": {
+    "train": 4400,
+    "val": 1000,
+    "test_v1": 600,
+    "test_tanglish": 300
+  },
+  "tfidf_vectorizer_config": "char_wb_12000",
+  "distilbert_best": {
+    "model_name": "distilbert-base-uncased",
+    "lr": 2e-05,
+    "best_seed": 42,
+    "imbalance_method": "class_weights",
+    "promoted_checkpoint_tag": "full6_lr2e-5_ep3_seed42_class_weights",
+    "max_length": 64,
+    "batch_size": 32
+  },
+  "learned_fusion": {
+    "meta_learner": "LogisticRegression(class_weight='balanced', C=1.0, max_iter=1000)",
+    "features": [
+      "LR_probs(4)",
+      "BiLSTM_probs(4)",
+      "DistilBERT_probs(4)",
+      "rule_score_norm(1)",
+      "url_score_norm(1)"
+    ],
+    "tuning_constraint": "High_recall >= 0.72",
+    "tau_high": 0.3,
+    "mult_low": 1.15,
+    "mult_med": 1.0,
+    "use_override": false,
+    "val_macro_f1_tuned": 0.6816,
+    "scalar_risk_display_formula": "Risk_display = sum_{k=0..3} s_k * P_fusion(y=k | x), s=(0, 33.33, 66.67, 100)"
+  },
+  "old_scalar_hybrid": {
+    "weights": [
+      0.1469,
+      0.0448,
+      0.7491,
+      0.0558,
+      0.0033
+    ],
+    "thresholds": [
+      25.0,
+      45.0,
+      67.0
+    ]
+  },
+  "ablation_val_v2": [
+    {
+      "step": "DistilBERT only",
+      "accuracy": 0.583,
+      "macro_f1": 0.573,
+      "f1_none": 0.6802,
+      "f1_low": 0.4771,
+      "f1_medium": 0.5028,
+      "f1_high": 0.6319,
+      "high_precision": 0.6599,
+      "high_recall": 0.6062
+    },
+    {
+      "step": "+ TF-IDF models",
+      "accuracy": 0.658,
+      "macro_f1": 0.6504,
+      "f1_none": 0.7534,
+      "f1_low": 0.5272,
+      "f1_medium": 0.5702,
+      "f1_high": 0.7508,
+      "high_precision": 0.7394,
+      "high_recall": 0.7625
+    },
+    {
+      "step": "+ BiLSTM + learned fusion",
+      "accuracy": 0.679,
+      "macro_f1": 0.6773,
+      "f1_none": 0.7537,
+      "f1_low": 0.5565,
+      "f1_medium": 0.6053,
+      "f1_high": 0.7937,
+      "high_precision": 0.8065,
+      "high_recall": 0.7812
+    },
+    {
+      "step": "+ rules",
+      "accuracy": 0.682,
+      "macro_f1": 0.6795,
+      "f1_none": 0.755,
+      "f1_low": 0.5708,
+      "f1_medium": 0.6062,
+      "f1_high": 0.7859,
+      "high_precision": 0.8039,
+      "high_recall": 0.7688
+    },
+    {
+      "step": "+ URL (learned fusion)",
+      "accuracy": 0.682,
+      "macro_f1": 0.6795,
+      "f1_none": 0.755,
+      "f1_low": 0.5708,
+      "f1_medium": 0.6062,
+      "f1_high": 0.7859,
+      "high_precision": 0.8039,
+      "high_recall": 0.7688
+    },
+    {
+      "step": "+ threshold tuning (no override)",
+      "accuracy": 0.684,
+      "macro_f1": 0.6816,
+      "f1_none": 0.7574,
+      "f1_low": 0.5788,
+      "f1_medium": 0.6087,
+      "f1_high": 0.7812,
+      "high_precision": 0.7812,
+      "high_recall": 0.7812
+    },
+    {
+      "step": "+ direct-threat override",
+      "accuracy": 0.684,
+      "macro_f1": 0.6816,
+      "f1_none": 0.7574,
+      "f1_low": 0.5788,
+      "f1_medium": 0.6087,
+      "f1_high": 0.7812,
+      "high_precision": 0.7812,
+      "high_recall": 0.7812
+    },
+    {
+      "step": "mDistilBERT (standalone)",
+      "accuracy": 0.513,
+      "macro_f1": 0.5053,
+      "f1_none": 0.6233,
+      "f1_low": 0.4238,
+      "f1_medium": 0.4361,
+      "f1_high": 0.538,
+      "high_precision": 0.5055,
+      "high_recall": 0.575
+    },
+    {
+      "step": "Old scalar hybrid (Eq. 4-5)",
+      "accuracy": 0.523,
+      "macro_f1": 0.5428,
+      "f1_none": 0.5744,
+      "f1_low": 0.4178,
+      "f1_medium": 0.5122,
+      "f1_high": 0.6667,
+      "high_precision": 0.7931,
+      "high_recall": 0.575
+    }
+  ]
+}

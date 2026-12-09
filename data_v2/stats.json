@@ -1,0 +1,70 @@
+{
+  "total_messages": 6300,
+  "split_sizes": {
+    "train_v2": 4400,
+    "val_v2": 1000,
+    "test_v1": 600,
+    "test_tanglish": 300
+  },
+  "source_counts": {
+    "OffensEval_Dravidian_TA": 1622,
+    "Davidson_HS_Off": 1561,
+    "TweetEval_HatEval": 846,
+    "Tamil_Hate_Speech": 823,
+    "TweetEval_OLID": 696,
+    "MACD_Tamil": 683,
+    "Project-Curated": 69
+  },
+  "platform_counts": {
+    "Twitter/X": 3103,
+    "YouTube": 1622,
+    "YouTube/Social": 823,
+    "ShareChat": 683,
+    "Project-Curated": 69
+  },
+  "language_counts_total": {
+    "English": 3565,
+    "Mixed": 1756,
+    "Tamil-Script": 974,
+    "Tanglish": 5
+  },
+  "language_pct_total": {
+    "English": 56.59,
+    "Mixed": 27.87,
+    "Tamil-Script": 15.46,
+    "Tanglish": 0.08
+  },
+  "language_counts_test_tanglish": {
+    "Mixed": 299,
+    "Tanglish": 1
+  },
+  "class_counts": {
+    "train_v2": {
+      "None": 1688,
+      "Low": 1061,
+      "Medium": 961,
+      "High": 690
+    },
+    "val_v2": {
+      "None": 380,
+      "Low": 240,
+      "Medium": 220,
+      "High": 160
+    },
+    "test_v1": {
+      "None": 250,
+      "Low": 150,
+      "Medium": 120,
+      "High": 80
+    },
+    "test_tanglish": {
+      "None": 100,
+      "Medium": 75,
+      "Low": 75,
+      "High": 50
+    }
+  },
+  "zero_overlap_verified": true,
+  "new_pool_dedup_size": 67502,
+  "phase0_pool_dedup_size": 56973
+}
